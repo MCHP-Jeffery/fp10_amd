@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EC Debug &mdash; AMD Zephyr EC Documentation</title>
+      <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+      <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+        <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/sphinx_highlight.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="eSPI Diags Test Interface" href="../espidebug/espidebug.html" />
+    <link rel="prev" title="Battery device and charging curve" href="../chargecurve/chargecurve.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            AMD Zephyr EC
+              <img src="../../_static/AMD_Logo.svg" class="logo" alt="Logo"/>
+          </a>
+              <div class="version">
+                0.01
+              </div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../introduction/index.html">Document Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/index.html">Developing with AMD Zephyr</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../codingrule/index.html">Coding Style</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../howtodoc/index.html">How to Write AMD Zephyr EC Specification</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../index.html">Features</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../index.html#overview">Overview</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../boardid/boardid.html">Board ID</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../acdcswitch/acdcswitch.html">AC/DC Switch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../charger/charger.html">AC Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../apml/apml.html">Advanced Platform Management Link (APML)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../battery/battery.html">Battery Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../button/button.html">Button</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../chargecurve/chargecurve.html">Battery device and charging curve</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">EC Debug</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#definitions">Definitions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#features">Features</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../espidebug/espidebug.html">eSPI Diags Test Interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../init/init.html">EC Init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kbc/kbc.html">KBC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../lid/lid.html">Lid Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../pd/pd.html">Power Delivery over Type-c</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../powersequence/powersequence.html">Motherboard power sequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../stt/stt.html">Skin temperature tracking</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../syspwr/syspwr.html">System Power</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../spi/spi.html">SPI</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ucsi/ucsi.html">USCI Device support</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../wirelessmgm/wirelessmgm.html">Wireless Manageability</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">AMD Zephyr EC</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Features</a></li>
+      <li class="breadcrumb-item active">EC Debug</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="ec-debug">
+<span id="ecdebug"></span><h1>EC Debug<a class="headerlink" href="#ec-debug" title="Permalink to this heading"></a></h1>
+<p>This document describes the EC debug methodology,
+EC debug is based on Logs output from UART Tx or dump logs.
+if met timing issue we need to dump logs from memory.
+As formal EC the debug interfaces are all be disabled,
+this document is for the purpose of debug, and do some introduce how to debug.</p>
+<section id="definitions">
+<h2>Definitions<a class="headerlink" href="#definitions" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>SOC - System On Chip</p></li>
+</ul>
+</section>
+<section id="features">
+<h2>Features<a class="headerlink" href="#features" title="Permalink to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p>Enable Shell from config file</p></li>
+</ol>
+<figure class="align-default" id="charger-schematic">
+<a class="reference internal image-reference" href="../../_images/shell_config.png"><img alt="../../_images/shell_config.png" src="../../_images/shell_config.png" style="width: 400px;" /></a>
+</figure>
+<ol class="arabic simple" start="2">
+<li><p>Log level control</p></li>
+</ol>
+<figure class="align-default" id="log-level">
+<a class="reference internal image-reference" href="../../_images/log_level.png"><img alt="../../_images/log_level.png" src="../../_images/log_level.png" style="width: 400px;" /></a>
+</figure>
+<ol class="arabic" start="3">
+<li><p>Shell function</p>
+<p>Each module has its own log level (debug info warning and error), log will output from which level is depends on the setting in configuration.</p>
+</li>
+</ol>
+<figure class="align-default" id="uart-cmd">
+<a class="reference internal image-reference" href="../../_images/uart_cmd.PNG"><img alt="../../_images/uart_cmd.PNG" src="../../_images/uart_cmd.PNG" style="width: 600px;" /></a>
+</figure>
+<ol class="arabic simple" start="4">
+<li><p>Bootloader</p></li>
+</ol>
+<ul class="simple">
+<li><p>In debug processing, bootloader can as a critical role during bring up, if met hardware issue bootloader as the first then simple code can help diagnose the possible reason of failing based on its shell interface.</p></li>
+<li><p>Bootloader one of the codes which run before application, if UART detected Rx in 100ms after EC power on, bootloader will active, and it can how dump EC SRAM to check whether Memory is as expected and can reload EC FW by Y modern protocol tool.</p></li>
+</ul>
+<figure class="align-default" id="bootloader">
+<a class="reference internal image-reference" href="../../_images/bootloader.png"><img alt="../../_images/bootloader.png" src="../../_images/bootloader.png" style="width: 400px;" /></a>
+</figure>
+<p>Boot dump EC SRAM</p>
+<figure class="align-default" id="dump-ec-ram">
+<a class="reference internal image-reference" href="../../_images/dump_ec_ram.png"><img alt="../../_images/dump_ec_ram.png" src="../../_images/dump_ec_ram.png" style="width: 400px;" /></a>
+</figure>
+<p>Boot reloader EC FW and Jump to APP</p>
+<figure class="align-default" id="jump-to-app">
+<a class="reference internal image-reference" href="../../_images/jump_to_app.png"><img alt="../../_images/jump_to_app.png" src="../../_images/jump_to_app.png" style="width: 400px;" /></a>
+</figure>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, Advanced Micro Devices, Inc. All rights reserved..</p>
+  </div>
+
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

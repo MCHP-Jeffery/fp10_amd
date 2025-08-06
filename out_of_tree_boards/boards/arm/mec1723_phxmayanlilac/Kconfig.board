@@ -1,0 +1,9 @@
+#;*****************************************************************************
+#; * Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
+#; ******************************************************************************
+#; */
+
+
+config BOARD_MEC1723_PHXMAYANLILAC
+	bool "AMD MEC1723 Phoenix FP7/FP7r2 Mayan/Lilac CRB"
+	depends on SOC_MEC172X_NSZ

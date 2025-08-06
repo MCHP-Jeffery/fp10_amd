@@ -1,0 +1,32 @@
+From b0f18255ebf99d204b72ecd59fc35a39f9951169 Mon Sep 17 00:00:00 2001
+From: --replace-all <Mike.Zhang@amd.com>
+Date: Thu, 31 Jul 2025 12:38:53 +0800
+Subject: [PATCH 3/3] [BirmanPlus] Added board id for Korat
+
+---
+ .../microchip/mec1723_stxbirmanplus/source/board_id.c    | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/ecfw-zephyr/boards/microchip/mec1723_stxbirmanplus/source/board_id.c b/ecfw-zephyr/boards/microchip/mec1723_stxbirmanplus/source/board_id.c
+index ffed7c6cd..b319e46e5 100644
+--- a/ecfw-zephyr/boards/microchip/mec1723_stxbirmanplus/source/board_id.c
++++ b/ecfw-zephyr/boards/microchip/mec1723_stxbirmanplus/source/board_id.c
+@@ -173,6 +173,15 @@ static uint8_t brdId_ProjectBoadId(uint8_t *pcb)
+ 	} else if (0 == memcmp(pcb, "D998", 4)) {
+ 		/* Birman+ DAP RevB+ */
+ 		bid = 0x09;
++	} else if (0 == memcmp(pcb, "D808", 4)) {  
++		/* Korat+ RevA */    
++		bid = 0x0A;
++	} else if (0 == memcmp(pcb, "D809", 4)) {      // 
++		/* Korat+ DAP RevA */  
++		bid = 0x0B;
++	} else if (0 == memcmp(pcb, "D811", 4)) {      
++		/* Birman+ 12L */  
++		bid = 0x0C;
+ 	} else {
+ 		/* (unknown) */
+ 		bid = 0x0F;
+-- 
+2.34.1
+

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skin temperature tracking &mdash; AMD Zephyr EC Documentation</title>
+      <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+      <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+        <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/sphinx_highlight.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="System Power" href="../syspwr/syspwr.html" />
+    <link rel="prev" title="Motherboard power sequence" href="../powersequence/powersequence.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            AMD Zephyr EC
+              <img src="../../_static/AMD_Logo.svg" class="logo" alt="Logo"/>
+          </a>
+              <div class="version">
+                0.01
+              </div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../introduction/index.html">Document Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/index.html">Developing with AMD Zephyr</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../codingrule/index.html">Coding Style</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../howtodoc/index.html">How to Write AMD Zephyr EC Specification</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../index.html">Features</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../index.html#overview">Overview</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../boardid/boardid.html">Board ID</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../acdcswitch/acdcswitch.html">AC/DC Switch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../charger/charger.html">AC Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../apml/apml.html">Advanced Platform Management Link (APML)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../battery/battery.html">Battery Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../button/button.html">Button</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../chargecurve/chargecurve.html">Battery device and charging curve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ecdebug/ecdebug.html">EC Debug</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../espidebug/espidebug.html">eSPI Diags Test Interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../init/init.html">EC Init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kbc/kbc.html">KBC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../lid/lid.html">Lid Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../pd/pd.html">Power Delivery over Type-c</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../powersequence/powersequence.html">Motherboard power sequence</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">Skin temperature tracking</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#definitions">Definitions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#document-reference">Document Reference</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#introduction">Introduction</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#architecture">Architecture</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-description">Feature Description</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#initial-feature-program">Initial Feature Program</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#firmware-requirements-document-reference">Firmware Requirements Document Reference</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-execution-flow">Feature Execution Flow</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-test-plan-details">Feature Verification Test Plan details</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../syspwr/syspwr.html">System Power</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../spi/spi.html">SPI</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ucsi/ucsi.html">USCI Device support</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../wirelessmgm/wirelessmgm.html">Wireless Manageability</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">AMD Zephyr EC</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Features</a></li>
+      <li class="breadcrumb-item active">Skin temperature tracking</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="skin-temperature-tracking">
+<span id="stt"></span><h1>Skin temperature tracking<a class="headerlink" href="#skin-temperature-tracking" title="Permalink to this heading"></a></h1>
+<section id="definitions">
+<h2>Definitions<a class="headerlink" href="#definitions" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>x86 - Main processors executing the x86 Instruction Set Architecture</p></li>
+<li><p>PSP - Platform Security Processor</p></li>
+<li><p>CCX - Core complex</p></li>
+</ul>
+</section>
+<section id="document-reference">
+<h2>Document Reference<a class="headerlink" href="#document-reference" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>AMD System Peripheral Bus Overview, order# 55861</p></li>
+<li><p>AMD Platform Security Processor BIOS Architecture Design Guide for AMD Family 17h and Family 19h Processors (BIOS Developers Guide), order# 55758</p></li>
+<li><p><a class="reference external" href="https://devhub.amd.com//wp-content/uploads/Docs/56102_0.90.pdf">https://devhub.amd.com//wp-content/uploads/Docs/56102_0.90.pdf</a></p></li>
+<li><p>Advanced Configuration and Power Interface (ACPI) Specification (ACPI Specification)</p></li>
+<li><p><a class="reference external" href="https://uefi.org/specifications">https://uefi.org/specifications</a></p></li>
+</ul>
+</section>
+<section id="introduction">
+<h2>Introduction<a class="headerlink" href="#introduction" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>The BIOS exports a thermal device as defined by the ACPI Specification, Section 11.4,</p></li>
+</ul>
+<p>Thermal Objects, where the _TMP method reports the current temperature to the OS by reading EC space offset 0xF2 and 0xF3.
+EC fills this field with the filtered die temperature reading from AMD SB-TSI.</p>
+<ul class="simple">
+<li><p>From EC perspective, thermal is one of the tasks keep running</p></li>
+</ul>
+<p>after system enter S0 and APU boot up SMU ready happen, and the key responsibility is getting each sensor.</p>
+<figure class="align-default" id="temp-offset">
+<a class="reference internal image-reference" href="../../_images/temp_offset.PNG"><img alt="../../_images/temp_offset.PNG" src="../../_images/temp_offset.PNG" style="width: 600px;" /></a>
+</figure>
+<p>BIOS reads the high byte first so EC shall lock the whole word for atomic read when the high byte is read.
+This field is 16-bit length with 8 fractional bits. T
+he valid range is from -128.0 to 127.99609375.
+Examples of the encoding are shown in Table 25.</p>
+<figure class="align-default" id="temp-format">
+<a class="reference internal image-reference" href="../../_images/temp_format.PNG"><img alt="../../_images/temp_format.PNG" src="../../_images/temp_format.PNG" style="width: 600px;" /></a>
+</figure>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The BIOS reports the _CRT value at 110℃.
+If the data reported by this field is greater than that value, the system will shut down.
+EC should not report the raw data read from SB-TSI since it can bounce very quick.
+Alternatively, EC can apply an alpha filter.</p>
+<p>𝐹𝑖𝑙𝑡𝑒𝑟𝑒𝑑𝑉𝑎𝑙𝑢𝑒 = 𝐹𝑖𝑙𝑡𝑒𝑟𝑒𝑑𝑉𝑎𝑙𝑢𝑒 × (1.0 − 𝛼) + 𝑅𝑎𝑤𝐷𝑎𝑡𝑎 × 𝛼</p>
+</div>
+<p>The EC reports temperature properly to avoid unexpected shutdown from Windows
+and ensure the balance between temperature and power consumption.</p>
+<figure class="align-default" id="vrhot-thresh">
+<a class="reference internal image-reference" href="../../_images/vrhot_thresh.png"><img alt="../../_images/vrhot_thresh.png" src="../../_images/vrhot_thresh.png" style="width: 600px;" /></a>
+</figure>
+</section>
+<section id="architecture">
+<h2>Architecture<a class="headerlink" href="#architecture" title="Permalink to this heading"></a></h2>
+<p>EC has the responsibility of getting die temperature from SB-TSI
+and each sensor (based on Hardware it could be TMP431 TPM432 or TPM468) data
+through I2C and loop to reporter GPU and sensor data to APU through APML,
+EC also provide ACPI interface through EC RAM to SMU, and manage P3Setting
+included applying the P3T budget and updating the P3T budget.</p>
+<figure class="align-default" id="stt-arch">
+<a class="reference internal image-reference" href="../../_images/stt_arch.png"><img alt="../../_images/stt_arch.png" src="../../_images/stt_arch.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="stt-hw">
+<a class="reference internal image-reference" href="../../_images/stt_hw.png"><img alt="../../_images/stt_hw.png" src="../../_images/stt_hw.png" style="width: 600px;" /></a>
+</figure>
+</section>
+<section id="feature-description">
+<h2>Feature Description<a class="headerlink" href="#feature-description" title="Permalink to this heading"></a></h2>
+<figure class="align-default" id="stt-interface1">
+<a class="reference internal image-reference" href="../../_images/stt_interface1.PNG"><img alt="../../_images/stt_interface1.PNG" src="../../_images/stt_interface1.PNG" style="width: 600px;" /></a>
+</figure>
+<ol class="arabic simple">
+<li><p>board_thermal_AcpiHandler</p></li>
+</ol>
+<blockquote>
+<div><p>EC provide ACPI interface through EC RAM to SMU</p>
+</div></blockquote>
+<figure class="align-default" id="stt-interface2">
+<a class="reference internal image-reference" href="../../_images/stt_interface2.PNG"><img alt="../../_images/stt_interface2.PNG" src="../../_images/stt_interface2.PNG" style="width: 600px;" /></a>
+</figure>
+<ol class="arabic simple" start="2">
+<li><p>board_thermal_reporter</p></li>
+</ol>
+<blockquote>
+<div><p>This feature is mainly to routes the collected board sensor temperature GPU temperature to the APU through APML.</p>
+</div></blockquote>
+<figure class="align-default" id="stt-interface3">
+<a class="reference internal image-reference" href="../../_images/stt_interface3.PNG"><img alt="../../_images/stt_interface3.PNG" src="../../_images/stt_interface3.PNG" style="width: 600px;" /></a>
+</figure>
+<ol class="arabic simple" start="3">
+<li><p>dev_tmp432_setResistanceCorrection</p></li>
+</ol>
+<figure class="align-default" id="stt-interface4">
+<a class="reference internal image-reference" href="../../_images/stt_interface4.PNG"><img alt="../../_images/stt_interface4.PNG" src="../../_images/stt_interface4.PNG" style="width: 600px;" /></a>
+</figure>
+</section>
+<section id="initial-feature-program">
+<h2>Initial Feature Program<a class="headerlink" href="#initial-feature-program" title="Permalink to this heading"></a></h2>
+<p>Mandolin was the first Program support this feature.</p>
+</section>
+<section id="firmware-requirements-document-reference">
+<h2>Firmware Requirements Document Reference<a class="headerlink" href="#firmware-requirements-document-reference" title="Permalink to this heading"></a></h2>
+<p>Platform EC Module Interface Specification <a class="reference external" href="https://devhub.amd.com/search/56983/">https://devhub.amd.com/search/56983/</a></p>
+</section>
+<section id="feature-execution-flow">
+<h2>Feature Execution Flow<a class="headerlink" href="#feature-execution-flow" title="Permalink to this heading"></a></h2>
+<blockquote>
+<div><figure class="align-default" id="thermal-flow">
+<a class="reference internal image-reference" href="../../_images/thermal_flow.png"><img alt="../../_images/thermal_flow.png" src="../../_images/thermal_flow.png" style="width: 400px;" /></a>
+</figure>
+</div></blockquote>
+</section>
+<section id="feature-verification-test-plan-details">
+<h2>Feature Verification Test Plan details<a class="headerlink" href="#feature-verification-test-plan-details" title="Permalink to this heading"></a></h2>
+<p><a class="reference external" href="https://confluence.amd.com/display/SRDCV/Skin+Temperature+Testing">https://confluence.amd.com/display/SRDCV/Skin+Temperature+Testing</a></p>
+<p>Step-by-step guide</p>
+<p>Enable EC logs to dump sensor and die data, Steps to run XGMI Temperature Gradient Test</p>
+<blockquote>
+<div><ol class="arabic simple">
+<li><p>Set the temperature chamber to the desired setting (0C or 45C).</p></li>
+<li><p>Run a stressful graphics app (ex. FurMark) are max settings for 30min to soak ASIC before activating the XGMI link.</p></li>
+<li><p>Now close the stress graphics app and activate the XGMI link by running a P2P transfer app (ex. Quark)</p></li>
+</ol>
+</div></blockquote>
+<p>Steps to run XGMI Ramp Temperature Test</p>
+<blockquote>
+<div><ol class="arabic simple">
+<li><p>Set the temperature chamber to ROOM temperature (25C)</p></li>
+<li><p>Activate the XGMI link by running a P2P transfer app (ex. Quark).</p></li>
+<li><p>Change the temperature chamber to the desired setting (0C or 45C) and let the P2P transfer app continue running.</p></li>
+</ol>
+</div></blockquote>
+<p>Pass/Fail criteria.</p>
+<blockquote>
+<div><ul>
+<li><p>There should be no failure during link training while GPUs have temperature Gradient.</p></li>
+<li><p>There should be no workload failure or corruption.</p></li>
+<li><p>System is stable with</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>no application hangs.</p></li>
+<li><p>no XGMI PCS errors</p></li>
+<li><p>No system hang.</p></li>
+<li><p>System does not reboot or power off</p></li>
+<li><p>System is not slow or unresponsive</p></li>
+</ul>
+</div></blockquote>
+</li>
+</ul>
+</div></blockquote>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, Advanced Micro Devices, Inc. All rights reserved..</p>
+  </div>
+
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

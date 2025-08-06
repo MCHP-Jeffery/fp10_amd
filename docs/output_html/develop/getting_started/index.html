@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Getting Started Guide &mdash; AMD Zephyr EC Documentation</title>
+      <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+      <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+        <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/sphinx_highlight.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="Coding Style" href="../../codingrule/index.html" />
+    <link rel="prev" title="Developing with AMD Zephyr" href="../index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            AMD Zephyr EC
+              <img src="../../_static/AMD_Logo.svg" class="logo" alt="Logo"/>
+          </a>
+              <div class="version">
+                0.01
+              </div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../introduction/index.html">Document Overview</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../index.html">Developing with AMD Zephyr</a><ul class="current">
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Getting Started Guide</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#setup-development-environment">Setup Development Environment</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#install-ubuntu-terminal-on-windows">Install Ubuntu Terminal on Windows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#update-os-and-install-openssh">Update OS and Install openssh</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#gerrit-ssh-setup">Gerrit SSH Setup</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#install-dependencies">Install Dependencies</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#install-west">Install West</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#download-and-install-bzip2">Download and Install bzip2</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#download-and-install-zephyr-sdk">Download and Install Zephyr SDK</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#get-amd-zephyr-ec-code">Get AMD Zephyr EC Code</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#export-a-zephyr-cmake-package">Export a Zephyr CMake Package</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#building-and-flashing">Building and Flashing</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../codingrule/index.html">Coding Style</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../howtodoc/index.html">How to Write AMD Zephyr EC Specification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../features/index.html">Features</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">AMD Zephyr EC</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Developing with AMD Zephyr</a></li>
+      <li class="breadcrumb-item active">Getting Started Guide</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="getting-started-guide">
+<span id="getting-started"></span><h1>Getting Started Guide<a class="headerlink" href="#getting-started-guide" title="Permalink to this heading"></a></h1>
+<section id="setup-development-environment">
+<h2>Setup Development Environment<a class="headerlink" href="#setup-development-environment" title="Permalink to this heading"></a></h2>
+<p><a class="reference external" href="https://docs.zephyrproject.org/2.7.0/getting_started/index.html">https://docs.zephyrproject.org/2.7.0/getting_started/index.html</a></p>
+<p>Please make sure Zephyr version you choose is v2.7.0.
+Below is based on Ubuntu OS or Ubuntu terminal on WSL.
+You can select operating system you are using to setup Zephyr environment.</p>
+<figure class="align-default" id="zephur-version">
+<a class="reference internal image-reference" href="../../_images/zephyr-version2.7.0.png"><img alt="../../_images/zephyr-version2.7.0.png" src="../../_images/zephyr-version2.7.0.png" style="width: 200px;" /></a>
+<figcaption>
+<p><span class="caption-text">Zephyr v2.7.0</span><a class="headerlink" href="#zephur-version" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</section>
+<section class="numbered-step" id="install-ubuntu-terminal-on-windows">
+<span id="host-setup"></span><h2>Install Ubuntu Terminal on Windows<a class="headerlink" href="#install-ubuntu-terminal-on-windows" title="Permalink to this heading"></a></h2>
+<p><a class="reference external" href="https://ubuntu.com/wsl">https://ubuntu.com/wsl</a></p>
+<figure class="align-default" id="ubuntu-wsl">
+<a class="reference internal image-reference" href="../../_images/ubuntu-wsl.png"><img alt="../../_images/ubuntu-wsl.png" src="../../_images/ubuntu-wsl.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Ubutntu WSL</span><a class="headerlink" href="#ubuntu-wsl" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</section>
+<section id="update-os-and-install-openssh">
+<h2>Update OS and Install openssh<a class="headerlink" href="#update-os-and-install-openssh" title="Permalink to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>update
+sudo<span class="w"> </span>apt<span class="w"> </span>upgrade
+sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>git<span class="w"> </span>repo<span class="w"> </span>nano<span class="w"> </span>openssh-client
+</pre></div>
+</div>
+</section>
+<section id="gerrit-ssh-setup">
+<h2>Gerrit SSH Setup<a class="headerlink" href="#gerrit-ssh-setup" title="Permalink to this heading"></a></h2>
+<p>Suppose you have set up Git and Repo on Cygwin before. Copy .ssh from cygwin to the Linux file system root directory:</p>
+<figure class="align-default" id="ubuntu-wslpath">
+<a class="reference internal image-reference" href="../../_images/wslpath.png"><img alt="../../_images/wslpath.png" src="../../_images/wslpath.png" style="width: 300px;" /></a>
+<figcaption>
+<p><span class="caption-text">Ubutntu WSL Path</span><a class="headerlink" href="#ubuntu-wslpath" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="ubuntu-wsl-directory">
+<a class="reference internal image-reference" href="../../_images/wsldirectory.png"><img alt="../../_images/wsldirectory.png" src="../../_images/wsldirectory.png" style="width: 300px;" /></a>
+<figcaption>
+<p><span class="caption-text">Ubutntu WSL Directory</span><a class="headerlink" href="#ubuntu-wsl-directory" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<p>If you have not set up Gerrit SSH, please refer to
+<a class="reference external" href="https://confluence.amd.com/pages/viewpage.action?spaceKey=BIOSC&amp;title=Git-01+Install+Git+and+Repo">https://confluence.amd.com/pages/viewpage.action?spaceKey=BIOSC&amp;title=Git-01+Install+Git+and+Repo</a></p>
+<p>Change File Permissions and test configuration</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>chmod<span class="w"> </span><span class="m">0600</span><span class="w"> </span>~/.ssh/*
+ssh<span class="w"> </span>gerritgitmaster
+</pre></div>
+</div>
+<figure class="align-default" id="ssh-gerritgitmaster">
+<a class="reference internal image-reference" href="../../_images/sshgerrit.png"><img alt="../../_images/sshgerrit.png" src="../../_images/sshgerrit.png" style="width: 300px;" /></a>
+<figcaption>
+<p><span class="caption-text">Test Configuration</span><a class="headerlink" href="#ssh-gerritgitmaster" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<p>If it still has permission problem, please try sudo command.</p>
+</section>
+<section class="numbered-step" id="install-dependencies">
+<span id="install-required-tools"></span><h2>Install Dependencies<a class="headerlink" href="#install-dependencies" title="Permalink to this heading"></a></h2>
+<p>The current minimum required version for the main dependencies are:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tool</p></th>
+<th class="head"><p>Min. Version</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference external" href="https://cmake.org/">CMake</a></p></td>
+<td><p>3.20.0</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://www.python.org/">Python</a></p></td>
+<td><p>3.6</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://www.devicetree.org/">Devicetree compiler</a></p></td>
+<td><p>1.4.6</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://www.perl.org/">Perl</a></p></td>
+<td><p>5.34.0</p></td>
+</tr>
+</tbody>
+</table>
+<ol class="arabic">
+<li><p>Download, inspect and execute the Kitware archive script to add the Kitware APT repository to your sources list.
+A detailed explanation of kitware-archive.sh can be found here kitware third-party apt repository:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>wget<span class="w"> </span>https://apt.kitware.com/kitware-archive.sh
+sudo<span class="w"> </span>bash<span class="w"> </span>kitware-archive.sh
+</pre></div>
+</div>
+</li>
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">apt</span></code> to install the required dependencies:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>--no-install-recommends<span class="w"> </span>git<span class="w"> </span>cmake<span class="w"> </span>ninja-build<span class="w"> </span>gperf<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>ccache<span class="w"> </span>dfu-util<span class="w"> </span>device-tree-compiler<span class="w"> </span>wget<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>python3-dev<span class="w"> </span>python3-pip<span class="w"> </span>python3-setuptools<span class="w"> </span>python3-tk<span class="w"> </span>python3-wheel<span class="w"> </span>xz-utils<span class="w"> </span>file<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>make<span class="w"> </span>gcc<span class="w"> </span>gcc-multilib<span class="w"> </span>g++-multilib<span class="w"> </span>libsdl2-dev<span class="w"> </span>perl
+</pre></div>
+</div>
+</li>
+<li><p>Verify the versions of the main dependencies installed on your system by entering:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>--version
+python3<span class="w"> </span>--version
+dtc<span class="w"> </span>--version
+perl<span class="w"> </span>--version
+</pre></div>
+</div>
+</li>
+</ol>
+<p>It is suggested to use Python virtual environment if you have other things to do with Ubuntu.</p>
+</section>
+<section class="numbered-step" id="install-west">
+<span id="id1"></span><h2>Install West<a class="headerlink" href="#install-west" title="Permalink to this heading"></a></h2>
+<p>Python is used by the <code class="docutils literal notranslate"><span class="pre">west</span></code> meta-tool as well as by many scripts invoked by
+the build system.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip3<span class="w"> </span>install<span class="w"> </span>--user<span class="w"> </span>-U<span class="w"> </span>west
+<span class="nb">echo</span><span class="w"> </span><span class="s1">&#39;export PATH=~/.local/bin:&quot;$PATH&quot;&#39;</span><span class="w"> </span>&gt;&gt;<span class="w"> </span>~/.bashrc
+<span class="nb">source</span><span class="w"> </span>~/.bashrc
+</pre></div>
+</div>
+</section>
+<section id="download-and-install-bzip2">
+<h2>Download and Install bzip2<a class="headerlink" href="#download-and-install-bzip2" title="Permalink to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>bzip2
+</pre></div>
+</div>
+</section>
+<section id="download-and-install-zephyr-sdk">
+<h2>Download and Install Zephyr SDK<a class="headerlink" href="#download-and-install-zephyr-sdk" title="Permalink to this heading"></a></h2>
+<p>It should not have any warning or error message when you install SDK.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>~
+wget<span class="w"> </span>https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v0.13.2/zephyr-sdk-0.13.2-linux-x86_64-setup.run
+chmod<span class="w"> </span>+x<span class="w"> </span>zephyr-sdk-0.13.2-linux-x86_64-setup.run
+./zephyr-sdk-0.13.2-linux-x86_64-setup.run<span class="w"> </span>--<span class="w"> </span>-d<span class="w"> </span>~/zephyr-sdk-0.13.2
+</pre></div>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>It should not have any warning or error message when you install SDK.</p>
+</div>
+</section>
+<section id="get-amd-zephyr-ec-code">
+<h2>Get AMD Zephyr EC Code<a class="headerlink" href="#get-amd-zephyr-ec-code" title="Permalink to this heading"></a></h2>
+<p><a class="reference external" href="http://gerrit-git.amd.com/admin/repos/BIOS/ec/Client/Components/EC/ZephyrEC">http://gerrit-git.amd.com/admin/repos/BIOS/ec/Client/Components/EC/ZephyrEC</a></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>ZephyrEC
+├── .west                   west configuration file
+├── ecfwwork/modules        Zephyr RTOS modules includes EC SoC HAL
+├── ecfwwork/zephyr_fork    Snapshot from Zephyr RTOS
+└── ecfw-zephyr             EC-FW application
+</pre></div>
+</div>
+</section>
+<section id="export-a-zephyr-cmake-package">
+<h2>Export a Zephyr CMake Package<a class="headerlink" href="#export-a-zephyr-cmake-package" title="Permalink to this heading"></a></h2>
+<p>This allows CMake to automatically load boilerplate code required for building Zephyr applications.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>ecfwwork/zephyr_fork
+west<span class="w"> </span>zephyr-export
+</pre></div>
+</div>
+<p>Zephyr’s scripts/requirements.txt file declares additional Python dependencies. Install them with pip3.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip3<span class="w"> </span>install<span class="w"> </span>--user<span class="w"> </span>-r<span class="w"> </span>./ecfwwork/zephyr_fork/scripts/requirements.txt
+</pre></div>
+</div>
+</section>
+<section id="building-and-flashing">
+<h2>Building and Flashing<a class="headerlink" href="#building-and-flashing" title="Permalink to this heading"></a></h2>
+<p>Set zephyr environment variables.</p>
+<blockquote>
+<div><div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>ecfwwork/zephyr_fork
+<span class="nb">source</span><span class="w"> </span>zephyr-env.sh
+</pre></div>
+</div>
+</div></blockquote>
+<p>Build EC FW</p>
+<blockquote>
+<div><div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>ecfw-zephyr
+west<span class="w"> </span>build<span class="w"> </span>-c<span class="w"> </span>-p<span class="w"> </span>auto<span class="w"> </span>-b<span class="w"> </span>mec1701_rmb
+</pre></div>
+</div>
+</div></blockquote>
+<p>Build EC FW by Select Options</p>
+<blockquote>
+<div><div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>ecfw-zephyr
+./zephyrbuild.sh
+</pre></div>
+</div>
+<figure class="align-default" id="ec-select-option">
+<a class="reference internal image-reference" href="../../_images/select-option.png"><img alt="../../_images/select-option.png" src="../../_images/select-option.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Select Option for MultiBoard</span><a class="headerlink" href="#ec-select-option" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+<p>Flash EC-FW</p>
+<blockquote>
+<div><p>After generating zephyr.bin, proceed to use the microchip tool mec2016_spi_gen_lxr_x64 (for MEC1701)
+and mec172x_spi_gen_lin_x86_64 (for MEC172X) in order to create the final binary.
+This binary is what you need to flash in your spi nor. MEC1701/MEC172X loads its firmware from external flash after POR.
+On AMD CRB, the EC-FW is included in System BIOS SPI ROM. Copy the final binary to the BIOS binary file’s specific region.
+After inserting AC, MEC1701/MEC172X would start to load EC firmware.</p>
+</div></blockquote>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, Advanced Micro Devices, Inc. All rights reserved..</p>
+  </div>
+
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

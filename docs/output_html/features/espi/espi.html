@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enhanced Serial Peripheral Interface (eSPI) &mdash; AMD Zephyr EC Documentation</title>
+      <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+      <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+        <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/sphinx_highlight.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="eSPI Diags Test Interface" href="../espidebug/espidebug.html" />
+    <link rel="prev" title="EC Debug" href="../ecdebug/ecdebug.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            AMD Zephyr EC
+              <img src="../../_static/AMD_Logo.svg" class="logo" alt="Logo"/>
+          </a>
+              <div class="version">
+                0.01
+              </div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../introduction/index.html">Document Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/index.html">Developing with AMD Zephyr</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../codingrule/index.html">Coding Style</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../howtodoc/index.html">How to Write AMD Zephyr EC Specification</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../index.html">Features</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../index.html#overview">Overview</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../boardid/boardid.html">Board ID</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../acdcswitch/acdcswitch.html">AC/DC Switch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../charger/charger.html">AC Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../apml/apml.html">Advanced Platform Management Link (APML)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../battery/battery.html">Battery Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../button/button.html">Button</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../chargecurve/chargecurve.html">Battery device and charging curve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ecdebug/ecdebug.html">EC Debug</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">Enhanced Serial Peripheral Interface (eSPI)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#definitions">Definitions</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#espi-peripheral-channel">eSPI Peripheral Channel</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#i-o-space-base-address-assignment-table">I/O Space Base Address Assignment Table</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#udc-uart-dongle-present-uart0-i-o-component-vw-irq">UDC UART DONGLE PRESENT - UART0 (I/O Component + VW IRQ)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#udc-universal-debug-card-present-acpi-ec-4-mailbox-i-o-component">UDC Universal Debug Card PRESENT - ACPI EC 4 &amp; MailBox (I/O Component)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#postcode-port80-i-o-component">POSTCODE - PORT80 (I/O Component)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#ecram-q-event-acpi-ec-0-i-o-component">ECRAM/Q-Event - ACPI EC 0 (I/O Component)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#amd-customized-cmd-acpi-ec-1-i-o-component">AMD Customized CMD - ACPI EC 1 (I/O Component)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#keyboard-8042-i-o-component">KEYBOARD - 8042 (I/O Component)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#mmio-sram">MMIO - SRAM</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#espi-virtual-wires-channel">eSPI Virtual Wires Channel</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#amd-virtual-wire-register-assignments">AMD Virtual Wire Register Assignments</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#espi-out-of-band-channel">eSPI Out Of Band Channel</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#espi-out-of-band-channel-interface-description">eSPI Out Of Band Channel Interface Description</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#espi-out-of-band-channel-usage">eSPI Out Of Band Channel Usage</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#espi-out-of-band-channel-communication-protocol">eSPI Out Of Band Channel Communication protocol</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#espi-flash-channel">eSPI Flash Channel</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#psp-vs-ec-for-mafs-design">PSP vs EC For MAFS Design</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#pre-requisites">Pre-requisites</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#amd-psp-enabled-ec-espi-spi-rom-access-system-workflow">AMD PSP Enabled EC eSPI SPI-ROM Access System workflow</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#psp-ec-espi-controller-communication-protocol">PSP-EC eSPI controller communication protocol</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#safs-mode">SAFS Mode</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#boot-from-espi-safs">Boot from ESPI SAFS</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#no-espi-initialization-taken">No eSPI Initialization Taken</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#espi-configuration">eSPI Configuration</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../espidebug/espidebug.html">eSPI Diags Test Interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../init/init.html">EC Init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kbc/kbc.html">KBC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../lid/lid.html">Lid Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../pd/pd.html">Power Delivery over Type-c</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../powersequence/powersequence.html">Motherboard power sequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../stt/stt.html">Skin temperature tracking</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../syspwr/syspwr.html">System Power</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../spi/spi.html">SPI</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ucsi/ucsi.html">USCI Device support</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../wirelessmgm/wirelessmgm.html">Wireless Manageability</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">AMD Zephyr EC</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Features</a></li>
+      <li class="breadcrumb-item active">Enhanced Serial Peripheral Interface (eSPI)</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="enhanced-serial-peripheral-interface-espi">
+<span id="espi"></span><h1>Enhanced Serial Peripheral Interface (eSPI)<a class="headerlink" href="#enhanced-serial-peripheral-interface-espi" title="Permalink to this heading"></a></h1>
+<p>This document describes the EC eSPI firmware architecture for the system firmware feature.
+A system firmware feature impacts multiple firmware domain.
+The document will provide a detailed description of the how the firmware architecture for feature will be implemented and verified.
+This document also describes the interaction between domains.</p>
+<section id="definitions">
+<h2>Definitions<a class="headerlink" href="#definitions" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>x86 - Main processors executing the x86 Instruction Set Architecture</p></li>
+<li><p>PSP - Platform Security Processor</p></li>
+<li><p>PSP FW - Security firmware executed by the PSP</p></li>
+<li><p>FCH - Fusion Controller Hub</p></li>
+<li><p>EC - Embedded Controller</p></li>
+<li><p>eSPI - Enhanced Serial Peripheral Interface</p></li>
+<li><p>OOB - Out Of Band Channel Interface</p></li>
+<li><p>MAFS - General and Controller-Attached</p></li>
+<li><p>CAFS - General and Controller-Attached</p></li>
+<li><p>SAFS - Target Attached Flash Sharing Interface</p></li>
+<li><p>TAFS - Target Attached Flash Sharing Interface</p></li>
+<li><p>BARs - Base Address Registers</p></li>
+</ul>
+</section>
+</section>
+<section id="espi-peripheral-channel">
+<h1>eSPI Peripheral Channel<a class="headerlink" href="#espi-peripheral-channel" title="Permalink to this heading"></a></h1>
+<section id="i-o-space-base-address-assignment-table">
+<h2>I/O Space Base Address Assignment Table<a class="headerlink" href="#i-o-space-base-address-assignment-table" title="Permalink to this heading"></a></h2>
+<p>The eSPI Peripheral Channel maps accesses in the 16-bit I/O address space into internal bus accesses to addresses occupied by the resident Host Logical Devices. The BAR defines which addresses in I/O space are claimed for each Logical Device.</p>
+<p>In the EC system If the host enable the peripheral channel, EC will config the PnP BARs first and then config all sub-device BARs before EC report the peripheral channel ready signal to the Host. The following table lists the AMD CRB contributed assignment table.</p>
+<blockquote>
+<div><figure class="align-default" id="bar-assignment">
+<a class="reference internal image-reference" href="../../_images/bar_assignment.PNG"><img alt="../../_images/bar_assignment.PNG" src="../../_images/bar_assignment.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 1-1 AMD I/O and SRAM Component BARs ASSIGNMENT TABLE</span><a class="headerlink" href="#bar-assignment" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+<p>Software should ensure that no two BARs map the same eSPI I/O address. If two BARs do map to the same address. Then when an eSPI access is targeting the address with the BARs conflict, the BARs at the lowest internal address will be chosen.</p>
+<blockquote>
+<div><figure class="align-default" id="irq-assignment">
+<a class="reference internal image-reference" href="../../_images/irq_assignment.PNG"><img alt="../../_images/irq_assignment.PNG" src="../../_images/irq_assignment.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 1-2 IRQ ASSIGNMENT TABLE</span><a class="headerlink" href="#irq-assignment" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+<p>All enabled interrupt sources must be assigned a unique IRQ value in their registers. That is, IRQ numbers cannot be shared, and if two sources are assigned the same value, unpredictable results may occur. The value FFh, since it is the Disable encoding, is the only value that is allowed to appear in multiple registers.</p>
+<p>The steps of config the eSPI I/O Component (Configuration Port) in code level.</p>
+<ul class="simple">
+<li><p>eSPI Peripheral Channel interrupt:</p></li>
+</ul>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">espi_pc_isr</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">device</span><span class="w"> </span><span class="o">*</span><span class="n">dev</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Detect the Host enable target’s Peripheral Channel:</p></li>
+</ul>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">setup_espi_io_config</span><span class="w"> </span><span class="p">(</span><span class="n">dev</span><span class="p">,</span><span class="w"> </span><span class="n">MCHP_ESPI_IOBAR_INIT_DFLT</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Config the I/O Component BARs and IRQ number assigned:</p></li>
+</ul>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">config_sub_devices</span><span class="p">(</span><span class="n">dev</span><span class="p">);</span>
+<span class="n">xec_host_dev_init</span><span class="p">(</span><span class="n">dev</span><span class="p">);</span>
+<span class="n">configure_sirq</span><span class="p">(</span><span class="n">dev</span><span class="p">);</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Or config the optional BARs in the UDC thread:</p></li>
+</ul>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">espihub_set_udc_port</span><span class="w"> </span><span class="p">(</span><span class="n">espi_udc_status</span><span class="w"> </span><span class="n">status</span><span class="p">)</span>
+<span class="n">espi_xec_set_udc_port</span><span class="w"> </span><span class="p">(</span><span class="n">espi_dev</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+</pre></div>
+</div>
+</section>
+<section id="udc-uart-dongle-present-uart0-i-o-component-vw-irq">
+<h2>UDC UART DONGLE PRESENT - UART0 (I/O Component + VW IRQ)<a class="headerlink" href="#udc-uart-dongle-present-uart0-i-o-component-vw-irq" title="Permalink to this heading"></a></h2>
+<p>The EC system detects the signal of pin UART_DONGLE_PRSENT# to determine the UDC_UART_DONGLE_PRESENT status.
+If the board is in udc_uart_dongle_present case, EC will enable EC UART0 at COM1 and IRQ 4.
+The code interface is espihub_set_udc_port (ESPI_UDC_UARTDONGLE_PRESENT);
+and the handle code segment is as following:</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">case</span><span class="w"> </span><span class="no">ESPI_UDC_UARTDONGLE_PRESENT</span><span class="p">:</span>
+<span class="w">   </span><span class="n">ESPI_IOM_REGS</span><span class="o">-&gt;</span><span class="n">IOHBAR</span><span class="p">[</span><span class="n">IOB_MBOX</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MCHP_ESPI_MBOX_BAR_ADDRESS</span><span class="p">;</span>
+<span class="w">   </span><span class="n">ESPI_IOM_REGS</span><span class="o">-&gt;</span><span class="n">IOHBAR</span><span class="p">[</span><span class="n">IOB_ACPI_EC4</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MCHP_ESPI_ACPI_EC4_DUMMY_BAR_ADDRESS</span><span class="p">;</span>
+<span class="w">   </span><span class="n">ESPI_IOM_REGS</span><span class="o">-&gt;</span><span class="n">IOHBAR</span><span class="p">[</span><span class="n">IOB_UART0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MCHP_ESPI_UART0_BAR_ADDRESS</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">MCHP_ESPI_IO_BAR_HOST_VALID</span><span class="p">;</span>
+<span class="w">   </span><span class="n">ESPI_IOM_REGS</span><span class="o">-&gt;</span><span class="n">SIRQ</span><span class="p">[</span><span class="n">SIRQ_UART0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MCHP_UART_IRQ</span><span class="p">;</span>
+</pre></div>
+</div>
+<figure class="align-default" id="ec-uart">
+<a class="reference internal image-reference" href="../../_images/EC_UART.png"><img alt="../../_images/EC_UART.png" src="../../_images/EC_UART.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 1-3 UDC UART dongle present board design.</span><a class="headerlink" href="#ec-uart" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<p>The setting of the UART0 BARs address is 0x03f8 and the UART HW controller function is as following table.
+The registers listed in the Runtime Register Summary table are for a single instance of the UART.
+Host access for each register listed in this table is defined as an offset in the Host address space to the Block’s Base Address, as defined by the instance’s Base Address Register.</p>
+<p>The host will check the UART line status register if it’s ready to accept a new char before sending the char. In the EC system the following callback function code that will handle the received the UART data.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">udc_uart_rx_callback</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">device</span><span class="w"> </span><span class="o">*</span><span class="n">dev</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">user_data</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>In the rest of the I/O component. The host access methods are same as this one.</p>
+</section>
+<section id="udc-universal-debug-card-present-acpi-ec-4-mailbox-i-o-component">
+<h2>UDC Universal Debug Card PRESENT - ACPI EC 4 &amp; MailBox (I/O Component)<a class="headerlink" href="#udc-universal-debug-card-present-acpi-ec-4-mailbox-i-o-component" title="Permalink to this heading"></a></h2>
+<p>The EC system detects the signal from io expander pin DBG_CARD_PSNT#_EC to determine the Universal Debug Card present status.
+If the board is in Universal Debug Card present case, EC will enable ACPI Embedded Controller interface (ACPI-ECI) and mailbox interface.
+The code interface is espihub_set_udc_port (ESPI_UDC_UDCPRESENT); and the handle code segment is as following:</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">case</span><span class="w"> </span><span class="no">ESPI_UDC_UDCPRESENT</span><span class="p">:</span>
+<span class="w">   </span><span class="n">ESPI_EIO_BAR_REGS</span><span class="o">-&gt;</span><span class="n">EC_BAR_UART_0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MCHP_ESPI_UART0_BAR_ADDRESS</span><span class="p">;</span>
+<span class="w">   </span><span class="n">ESPI_SIRQ_REGS</span><span class="o">-&gt;</span><span class="n">UART_0_SIRQ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MCHP_DISABLE_IRQ</span><span class="p">;</span>
+<span class="w">   </span><span class="n">ESPI_EIO_BAR_REGS</span><span class="o">-&gt;</span><span class="n">EC_BAR_MBOX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MCHP_ESPI_MBOX_BAR_ADDRESS</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">MCHP_ESPI_IO_BAR_HOST_VALID</span><span class="p">;</span>
+<span class="w">   </span><span class="n">ESPI_EIO_BAR_REGS</span><span class="o">-&gt;</span><span class="n">EC_BAR_ACPI_EC_4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MCHP_ESPI_ACPI_EC4_DUMMY_BAR_ADDRESS</span><span class="w"> </span><span class="o">|</span>
+<span class="w">                                          </span><span class="n">MCHP_ESPI_IO_BAR_HOST_VALID</span><span class="p">;</span>
+<span class="w">   </span><span class="n">ACPI_EC_4_REGS</span><span class="o">-&gt;</span><span class="n">OS_BYTE_CTRL</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MCHP_ACPI_EC_BYTE_CTRL_4B_EN</span><span class="p">;</span>
+</pre></div>
+</div>
+<figure class="align-default" id="udc-present">
+<a class="reference internal image-reference" href="../../_images/udc_present.png"><img alt="../../_images/udc_present.png" src="../../_images/udc_present.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 1-4 UDC universal debug card present board design.</span><a class="headerlink" href="#udc-present" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</section>
+<section id="postcode-port80-i-o-component">
+<h2>POSTCODE - PORT80 (I/O Component)<a class="headerlink" href="#postcode-port80-i-o-component" title="Permalink to this heading"></a></h2>
+<p>The EC system config the PORT80 BARs to address 80h and enable this feature by default through the code segment init_p80bd0.
+The interrupt handler code interface is p80bd0_isr and the handle code segment is as following, the per char code arrive the interrupt will be trigger one times.
+The attribute register of the PORT80 controller will indicate the location of the char line, every interrupt data will be reported into the application register callback function app_udc_postcodeNotifier:</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">p80bd0_isr</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">device</span><span class="w"> </span><span class="o">*</span><span class="n">dev</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">   </span><span class="k">struct</span><span class="w"> </span><span class="nc">espi_xec_data</span><span class="w"> </span><span class="o">*</span><span class="k">const</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">espi_xec_data</span><span class="w"> </span><span class="o">*</span><span class="k">const</span><span class="p">)</span><span class="n">dev</span><span class="o">-&gt;</span><span class="n">data</span><span class="p">;</span>
+<span class="w">   </span><span class="k">struct</span><span class="w"> </span><span class="nc">p80bd_regs</span><span class="w"> </span><span class="o">*</span><span class="n">p80regs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">p80bd_regs</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="n">xec_p80bd0_cfg</span><span class="p">.</span><span class="n">regbase</span><span class="p">;</span>
+<span class="w">   </span><span class="k">struct</span><span class="w"> </span><span class="nc">espi_event</span><span class="w"> </span><span class="n">evt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="n">ESPI_BUS_PERIPHERAL_NOTIFICATION</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w">  </span><span class="n">ESPI_PERIPHERAL_NODATA</span><span class="w"> </span><span class="p">};</span>
+<span class="w">   </span><span class="kt">int</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="p">;</span><span class="w"> </span><span class="cm">/* limit ISR to 8 bytes */</span>
+<span class="w">   </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">dattr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p80regs</span><span class="o">-&gt;</span><span class="n">EC_DA</span><span class="p">;</span>
+<span class="w">   </span><span class="k">while</span><span class="w"> </span><span class="p">((</span><span class="n">dattr</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">MCHP_P80BD_ECDA_NE</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">count</span><span class="o">--</span><span class="p">))</span><span class="w"> </span><span class="p">{</span><span class="cm">/* Not empty? */</span>
+<span class="w">      </span><span class="n">evt</span><span class="p">.</span><span class="n">evt_data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">dattr</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xffu</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">BIT</span><span class="p">(</span><span class="mi">16</span><span class="p">);</span>
+<span class="w">      </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">dattr</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">MCHP_P80BD_ECDA_LANE_MSK</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="k">case</span><span class="w"> </span><span class="no">MCHP_P80BD_ECDA_LANE_0</span><span class="p">:</span>
+<span class="w">         </span><span class="n">evt</span><span class="p">.</span><span class="n">evt_details</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="p">(</span><span class="n">ESPI_PERIPHERAL_INDEX_0</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">16</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">ESPI_PERIPHERAL_DEBUG_PORT80</span><span class="p">;</span>
+<span class="w">         </span><span class="k">break</span><span class="p">;</span>
+<span class="w">      </span><span class="k">case</span><span class="w"> </span><span class="no">MCHP_P80BD_ECDA_LANE_1</span><span class="p">:</span>
+<span class="w">         </span><span class="n">evt</span><span class="p">.</span><span class="n">evt_details</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="p">(</span><span class="n">ESPI_PERIPHERAL_INDEX_1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">16</span><span class="p">)</span><span class="w"> </span><span class="o">|</span>
+<span class="w">                  </span><span class="n">ESPI_PERIPHERAL_DEBUG_PORT80</span><span class="p">;</span>
+<span class="w">         </span><span class="k">break</span><span class="p">;</span>
+<span class="w">      </span><span class="k">case</span><span class="w"> </span><span class="no">MCHP_P80BD_ECDA_LANE_2</span><span class="p">:</span>
+<span class="w">         </span><span class="n">evt</span><span class="p">.</span><span class="n">evt_details</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="p">(</span><span class="n">ESPI_PERIPHERAL_INDEX_2</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">16</span><span class="p">)</span><span class="w"> </span><span class="o">|</span>
+<span class="w">                  </span><span class="n">ESPI_PERIPHERAL_DEBUG_PORT80</span><span class="p">;</span>
+<span class="w">         </span><span class="k">break</span><span class="p">;</span>
+<span class="w">      </span><span class="k">case</span><span class="w"> </span><span class="no">MCHP_P80BD_ECDA_LANE_3</span><span class="p">:</span>
+<span class="w">         </span><span class="n">evt</span><span class="p">.</span><span class="n">evt_details</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="p">(</span><span class="n">ESPI_PERIPHERAL_INDEX_3</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">16</span><span class="p">)</span><span class="w"> </span><span class="o">|</span>
+<span class="w">                  </span><span class="n">ESPI_PERIPHERAL_DEBUG_PORT80</span><span class="p">;</span>
+<span class="w">         </span><span class="k">break</span><span class="p">;</span>
+<span class="w">      </span><span class="k">default</span><span class="o">:</span>
+<span class="w">         </span><span class="k">break</span><span class="p">;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">evt</span><span class="p">.</span><span class="n">evt_details</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">         </span><span class="n">espi_send_callbacks</span><span class="p">(</span><span class="o">&amp;</span><span class="n">data</span><span class="o">-&gt;</span><span class="n">callbacks</span><span class="p">,</span><span class="w"> </span><span class="n">dev</span><span class="p">,</span><span class="w"> </span><span class="n">evt</span><span class="p">);</span>
+<span class="w">         </span><span class="n">evt</span><span class="p">.</span><span class="n">evt_details</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">   </span><span class="p">}</span>
+<span class="w">   </span><span class="n">mchp_xec_ecia_info_girq_src_clr</span><span class="p">(</span><span class="n">xec_p80bd0_cfg</span><span class="p">.</span><span class="n">ecia_info</span><span class="p">);</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>The following code segment illustrates how to assembly the postcode data which is a callback function and registered through the interface espihub_add_postcode_handler(app_udc_postcodeNotifier);</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="kt">void</span><span class="w"> </span><span class="nf">app_udc_postcodeNotifier</span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">port_index</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">code</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">   </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">port_index</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="k">case</span><span class="w"> </span><span class="no">POSTCODE_PORT80</span><span class="p">:</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">_s_port80_code</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">code</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">         </span><span class="n">_s_port80_code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">code</span><span class="p">;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">      </span><span class="k">break</span><span class="p">;</span>
+<span class="w">   </span><span class="k">case</span><span class="w"> </span><span class="no">POSTCODE_PORT81</span><span class="p">:</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">_s_port81_code</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">code</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">         </span><span class="n">_s_port81_code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">code</span><span class="p">;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">      </span><span class="k">break</span><span class="p">;</span>
+<span class="w">   </span><span class="k">case</span><span class="w"> </span><span class="no">POSTCODE_PORT82</span><span class="p">:</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">_s_port82_code</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">code</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">         </span><span class="n">_s_port82_code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">code</span><span class="p">;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">      </span><span class="k">break</span><span class="p">;</span>
+<span class="w">   </span><span class="k">case</span><span class="w"> </span><span class="no">POSTCODE_PORT83</span><span class="p">:</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">_s_port83_code</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">code</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">         </span><span class="n">_s_port83_code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">code</span><span class="p">;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">      </span><span class="k">break</span><span class="p">;</span>
+<span class="w">   </span><span class="k">default</span><span class="o">:</span>
+<span class="w">      </span><span class="k">break</span><span class="p">;</span>
+<span class="w">   </span><span class="p">}</span>
+<span class="w">   </span><span class="n">_s_lastPostCode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DWORD_FROM_PORTS</span><span class="p">(</span><span class="n">_s_port83_code</span><span class="p">,</span><span class="w"> </span><span class="n">_s_port82_code</span><span class="p">,</span><span class="w"> </span><span class="n">_s_port81_code</span><span class="p">,</span><span class="w"> </span><span class="n">_s_port80_code</span><span class="p">);</span>
+<span class="w">   </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">app_pseq_systemState</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">SYSTEM_S0_STATE</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="n">wake_udctask</span><span class="p">();</span>
+<span class="w">   </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>The following picture is HW designed, EC received the POSTCODE from the eSPI PORT80 peripheral channel and then EC send the POSTCODE number through the I2C physical bus into the ESP32 chip.
+The ESP32 chip directly control the four LEDs based on the EC provided data.</p>
+<figure class="align-default" id="postcode-hw">
+<a class="reference internal image-reference" href="../../_images/postcode_hw.PNG"><img alt="../../_images/postcode_hw.PNG" src="../../_images/postcode_hw.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 1-5 The postcode led HW design.</span><a class="headerlink" href="#postcode-hw" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</section>
+<section id="ecram-q-event-acpi-ec-0-i-o-component">
+<h2>ECRAM/Q-Event - ACPI EC 0 (I/O Component)<a class="headerlink" href="#ecram-q-event-acpi-ec-0-i-o-component" title="Permalink to this heading"></a></h2>
+<p>The ACPI Embedded Controller Interface (ACPI-ECI) is a Host/EC Message Interface.
+The ACPI specification defines the standard hardware and software communications interface between the OS and an embedded controller.
+This interface allows the OS to support a standard driver that can directly communicate with the embedded controller, allowing other drivers within the system to communicate with and use the EC resources; for example, ECRAM and Q-Event code.</p>
+<p>The host arrived interrupt interface is static void acpi_ec0_ibf_isr (const struct device <a href="#id1"><span class="problematic" id="id2">*</span></a>dev), the callback function smchost_acpi_handler registered in application level. All host arrived data handle in this function.</p>
+<p>The following steps are how to handle the ACPI-ECI data:</p>
+<blockquote>
+<div><ol class="arabic simple">
+<li><p>Check the IBF if the data in the queue buffer.</p></li>
+<li><p>Check the CD to determine the data that is command or data? (The first data of the message always is the ACPI command as shown in the followinng table 1-6)</p></li>
+<li><p>Refer to the ACPI command, EC need to generate the SCI to ackwnowledge the OS before performing the operation.</p></li>
+</ol>
+</div></blockquote>
+<p>The following segment code illustrates the OS how to access the ECRAM through ACPI-ECI peirpheral I/O interface.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cp">#define EC_SC   0x666</span>
+<span class="cp">#define EC_DATA 0x662</span>
+<span class="cp">#define EC_OBF  1</span>
+<span class="cp">#define EC_IBF  2</span>
+<span class="cp">#define EC_RETRY_CNT  5000</span>
+
+<span class="kt">uint8_t</span><span class="w"> </span><span class="nf">readIo8</span><span class="w"> </span><span class="p">(</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">Address</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">ret</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">   </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">readIo</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="n">Address</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ret</span><span class="p">))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">ret</span><span class="p">;</span>
+
+<span class="w">   </span><span class="n">printf</span><span class="w"> </span><span class="p">(</span><span class="s">&quot;Fail to read IO %04x ...</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">Address</span><span class="p">);</span>
+<span class="w">   </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">writeIo8</span><span class="w"> </span><span class="p">(</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">Address</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">data</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">   </span><span class="n">writeIo</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="n">Address</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">data</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">wait4Ibe</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">   </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">retry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">EC_RETRY_CNT</span><span class="p">;</span>
+
+<span class="w">   </span><span class="k">while</span><span class="p">(</span><span class="n">readIo8</span><span class="p">(</span><span class="n">EC_SC</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">EC_IBF</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="n">sleepUs</span><span class="w"> </span><span class="p">(</span><span class="mi">100</span><span class="p">);</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="w"> </span><span class="n">retry</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+
+<span class="w">      </span><span class="n">retry</span><span class="w"> </span><span class="o">--</span><span class="p">;</span>
+<span class="w">   </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">wait4Obf</span><span class="w"> </span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">   </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">retry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">EC_RETRY_CNT</span><span class="p">;</span>
+
+<span class="w">   </span><span class="k">while</span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="n">readIo8</span><span class="p">(</span><span class="n">EC_SC</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">EC_OBF</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="n">sleepUs</span><span class="w"> </span><span class="p">(</span><span class="mi">100</span><span class="p">);</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="w"> </span><span class="n">retry</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+
+<span class="w">      </span><span class="n">retry</span><span class="w"> </span><span class="o">--</span><span class="p">;</span>
+<span class="w">   </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="kt">uint8_t</span><span class="w"> </span><span class="nf">read_ec_ram</span><span class="w"> </span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">index</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="mh">0xFF</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">readIo8</span><span class="p">(</span><span class="n">EC_SC</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;[ERROR] Read EC_SC gets 0xFF from read_ec_ram ...</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">);</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="mh">0xFF</span><span class="p">;</span>
+<span class="w">   </span><span class="p">}</span>
+<span class="w">   </span><span class="n">wait4Ibe</span><span class="w"> </span><span class="p">();</span>
+<span class="w">   </span><span class="n">writeIo8</span><span class="w"> </span><span class="p">(</span><span class="n">EC_SC</span><span class="p">,</span><span class="w"> </span><span class="mh">0x80</span><span class="p">);</span>
+<span class="w">   </span><span class="n">wait4Ibe</span><span class="w"> </span><span class="p">();</span>
+<span class="w">   </span><span class="n">writeIo8</span><span class="w"> </span><span class="p">(</span><span class="n">EC_DATA</span><span class="p">,</span><span class="w"> </span><span class="n">index</span><span class="p">);</span>
+<span class="w">   </span><span class="n">wait4Obf</span><span class="w"> </span><span class="p">();</span>
+<span class="w">   </span><span class="k">return</span><span class="w"> </span><span class="n">readIo8</span><span class="w"> </span><span class="p">(</span><span class="n">EC_DATA</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">write_ec_ram</span><span class="w"> </span><span class="p">(</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">data</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="mh">0xFF</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">readIo8</span><span class="p">(</span><span class="n">EC_SC</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;[ERROR] Read EC_SC gets 0xFF from write_ec_ram ...</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">);</span>
+<span class="w">      </span><span class="k">return</span><span class="p">;</span>
+<span class="w">   </span><span class="p">}</span>
+<span class="w">   </span><span class="n">wait4Ibe</span><span class="w"> </span><span class="p">();</span>
+<span class="w">   </span><span class="n">writeIo8</span><span class="w"> </span><span class="p">(</span><span class="n">EC_SC</span><span class="p">,</span><span class="w"> </span><span class="mh">0x81</span><span class="p">);</span>
+<span class="w">   </span><span class="n">wait4Ibe</span><span class="w"> </span><span class="p">();</span>
+<span class="w">   </span><span class="n">writeIo8</span><span class="w"> </span><span class="p">(</span><span class="n">EC_DATA</span><span class="p">,</span><span class="w"> </span><span class="n">index</span><span class="p">);</span>
+<span class="w">   </span><span class="n">wait4Ibe</span><span class="w"> </span><span class="p">();</span>
+<span class="w">   </span><span class="n">writeIo8</span><span class="w"> </span><span class="p">(</span><span class="n">EC_DATA</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">);</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<figure class="align-default" id="acpi-interface3">
+<a class="reference internal image-reference" href="../../_images/acpi_interface3.png"><img alt="../../_images/acpi_interface3.png" src="../../_images/acpi_interface3.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 1-33 The Supported ACPI Command Description</span><a class="headerlink" href="#acpi-interface3" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</section>
+<section id="amd-customized-cmd-acpi-ec-1-i-o-component">
+<h2>AMD Customized CMD - ACPI EC 1 (I/O Component)<a class="headerlink" href="#amd-customized-cmd-acpi-ec-1-i-o-component" title="Permalink to this heading"></a></h2>
+<p>The usage of the ACPI EC 1 is same as the above chapter.
+This interface is designed to for debug and AMD customized command using and the BARs is 668h.</p>
+</section>
+<section id="keyboard-8042-i-o-component">
+<h2>KEYBOARD - 8042 (I/O Component)<a class="headerlink" href="#keyboard-8042-i-o-component" title="Permalink to this heading"></a></h2>
+<p>The setting of the 8042 Emulated keyboard controller address is 0x0060 and the keyboard controller function is as following table.
+The data from the Host access handle in the code function kbc0_ibf_isr.
+The EC system will get the EC_DATA and EC_KBC_STS data and push it into application for further using.
+And the registered function is kbc_handler.
+The function interface kbc0_rd_req and kbc0_wr_req allow the EC to report the message to host.</p>
+<figure class="align-default" id="id3">
+<a class="reference internal image-reference" href="../../_images/8042_1.PNG"><img alt="../../_images/8042_1.PNG" src="../../_images/8042_1.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 1-6 I/O Component 8042 Emulated Keyboard Controller register</span><a class="headerlink" href="#id3" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id4">
+<a class="reference internal image-reference" href="../../_images/8042_2.png"><img alt="../../_images/8042_2.png" src="../../_images/8042_2.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 1-7 The host read keyboard status instruction through the peripheral I/O component.</span><a class="headerlink" href="#id4" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</section>
+<section id="mmio-sram">
+<h2>MMIO - SRAM<a class="headerlink" href="#mmio-sram" title="Permalink to this heading"></a></h2>
+<p>In addition to mapping eSPI Peripheral Channel Memory transactions into the resident Logical Devices,
+Memory transactions can be mapped into any segment of internal address space, as configured by the SRAM BARs.
+Each segment has a size that is an integer power of 2, and can be for Host access that is read-only, read/write, or write-only, configured by EC firmware.</p>
+<p>The following code segment config the SRAM controller register for MMIO feature, and the SRAM’s BAR is FEEC2000h.
+pls check above I/O and SRAM Component BARs ASSIGNMENT TABLE.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">__attribute__</span><span class="w"> </span><span class="p">((</span><span class="n">aligned</span><span class="w"> </span><span class="p">(</span><span class="mi">256</span><span class="p">)))</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">gs_eSpiMmioSpace</span><span class="w"> </span><span class="p">[</span><span class="mi">256</span><span class="p">];</span>
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">init_sram0</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">device</span><span class="w"> </span><span class="o">*</span><span class="n">dev</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">   </span><span class="k">struct</span><span class="w"> </span><span class="nc">espi_xec_config</span><span class="w"> </span><span class="o">*</span><span class="k">const</span><span class="w"> </span><span class="n">cfg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ESPI_XEC_CONFIG</span><span class="w"> </span><span class="p">(</span><span class="n">dev</span><span class="p">);</span>
+<span class="w">   </span><span class="k">struct</span><span class="w"> </span><span class="nc">espi_iom_regs</span><span class="w"> </span><span class="o">*</span><span class="n">regs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">espi_iom_regs</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="n">cfg</span><span class="o">-&gt;</span><span class="n">base_addr</span><span class="p">;</span>
+
+<span class="w">   </span><span class="c1">//SRAM Base Address Register Format, Internal Component</span>
+<span class="w">   </span><span class="n">regs</span><span class="o">-&gt;</span><span class="n">SRAMBAR</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">VACCSZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CONFIG_MMIO_ACCESS</span><span class="p">;</span>
+<span class="w">   </span><span class="n">regs</span><span class="o">-&gt;</span><span class="n">SRAMBAR</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">EC_SRAM_BASE_LSH</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="n">gs_eSpiMmioSpace</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xFFFF</span><span class="p">);</span>
+<span class="w">   </span><span class="n">regs</span><span class="o">-&gt;</span><span class="n">SRAMBAR</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">EC_SRAM_BASE_MSH</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(((</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="n">gs_eSpiMmioSpace</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">16</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xFFFF</span><span class="p">);</span>
+
+<span class="w">   </span><span class="c1">//SRAM BASE ADDRESS REGISTERS (BARS)</span>
+<span class="w">   </span><span class="n">regs</span><span class="o">-&gt;</span><span class="n">HSRAMBAR</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="w"> </span><span class="n">ACCSZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CONFIG_MMIO_ACCESS</span><span class="p">.</span>
+<span class="w">   </span><span class="n">regs</span><span class="o">-&gt;</span><span class="n">HSRAMBAR</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="w"> </span><span class="n">HBASE_LSH</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="n">CONFIG_MMIO_DECODE_RANGE</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xFFFF</span><span class="p">);</span>
+<span class="w">   </span><span class="n">regs</span><span class="o">-&gt;</span><span class="n">HSRAMBAR</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="w"> </span><span class="n">HBASE_MSH</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(((</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="n">CONFIG_MMIO_DECODE_RANGE</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">16</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xFFFF</span><span class="p">);</span>
+<span class="w">   </span><span class="n">regs</span><span class="o">-&gt;</span><span class="n">HSRAMBAR</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="w"> </span><span class="n">RESERVED</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">   </span><span class="n">regs</span><span class="o">-&gt;</span><span class="n">HSRAMBAR</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="w"> </span><span class="n">RESERVED</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">   </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="espi-virtual-wires-channel">
+<h1>eSPI Virtual Wires Channel<a class="headerlink" href="#espi-virtual-wires-channel" title="Permalink to this heading"></a></h1>
+<section id="amd-virtual-wire-register-assignments">
+<h2>AMD Virtual Wire Register Assignments<a class="headerlink" href="#amd-virtual-wire-register-assignments" title="Permalink to this heading"></a></h2>
+<p>The following Virtual Wire Register assignments to defined Virtual Wires are made by default. These assignments are necessarily fixed so that relevant hardware connections may be made within the EC.</p>
+<p>The IDX column holds the Index Number common to the Virtual Wire grouping SRC[n] to the right.</p>
+<p>The DIR column holds the direction: Up is Target-to-Controller, Down is Controller-to-Target.</p>
+<p>The SRC columns [3:0] name the Virtual Wire that the corresponding CTVW/TCVW field defines.</p>
+<p>The VW REG column names the specific Virtual Wire register assigned to this VW group.</p>
+<p>The DEFAULT BITS [15:0] column holds the default setting that performs the association of the given register with the given VWire group. This set of bits declares:</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>The VWire Index number of the group, in bits [7:0].</p></li>
+<li><p>The Reset Domain of the group, in bits [9:8].</p></li>
+<li><p>The individual Reset States of the VWire members of the group, in bits [15:12].</p></li>
+</ul>
+</div></blockquote>
+<p>This 16-bit field should never be altered, except temporarily for exceptional reasons, as it can break the HW functioning of the associated VWires, at either end of the eSPI bus.</p>
+<blockquote>
+<div><figure class="align-default" id="canonical-vw-register-assignments">
+<a class="reference internal image-reference" href="../../_images/AMD_VW_REGISTER_ASSIGNMENTS.PNG"><img alt="../../_images/AMD_VW_REGISTER_ASSIGNMENTS.PNG" src="../../_images/AMD_VW_REGISTER_ASSIGNMENTS.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">TABLE 2-1: CANONICAL VW REGISTER ASSIGNMENTS</span><a class="headerlink" href="#canonical-vw-register-assignments" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+<p>The above VW table assignment you can config it in the code from the “mec172x-vw-routing. dtsi” file.
+The file path is <code class="docutils literal notranslate"><span class="pre">“ZephyrEC\ecfwwork\zephyr_fork\dts\arm\microchip\mec172x\mec172x-vw-routing.dtsi”</span></code>, and the description as the following table 2-9.</p>
+<blockquote>
+<div><figure class="align-default" id="vw-dts">
+<a class="reference internal image-reference" href="../../_images/vw_dts.png"><img alt="../../_images/vw_dts.png" src="../../_images/vw_dts.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="vw-dts-des">
+<a class="reference internal image-reference" href="../../_images/vw_dts_des.png"><img alt="../../_images/vw_dts_des.png" src="../../_images/vw_dts_des.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 2-2 The description of mchp-xec-espi-vw-routing</span><a class="headerlink" href="#vw-dts-des" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+<p>The eSPI vwire received event hander interface is vwire_handler.
+If you want to assign a specific VW for customized using it should assign the IRQ table in the code symbol m2s_vwires_isr and reassign the vw pin as following code segment so that the VW interrupt can handle in the code function vwire_handler.
+The common interface of VW read/write operation are espi_xec_receive_vwire and espi_xec_send_vwire.</p>
+<blockquote>
+<div><figure class="align-default" id="vw-crb">
+<a class="reference internal image-reference" href="../../_images/vw_crb.png"><img alt="../../_images/vw_crb.png" src="../../_images/vw_crb.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</section>
+</section>
+<section id="espi-out-of-band-channel">
+<h1>eSPI Out Of Band Channel<a class="headerlink" href="#espi-out-of-band-channel" title="Permalink to this heading"></a></h1>
+<section id="espi-out-of-band-channel-interface-description">
+<h2>eSPI Out Of Band Channel Interface Description<a class="headerlink" href="#espi-out-of-band-channel-interface-description" title="Permalink to this heading"></a></h2>
+<p>The SMBus packets can be tunneled through eSPI as Out-Of-Band (OOB) messages.
+The whole SMBus packet is embedded inside the eSPI OOB message as data.
+Only SMBus block writes are tunneled through the eSPI OOB message.
+The following table and figure illustrate the usage of the OOB channel interface.</p>
+<blockquote>
+<div><figure class="align-default" id="oob-ch-cmd">
+<a class="reference internal image-reference" href="../../_images/oob_ch_cmd.png"><img alt="../../_images/oob_ch_cmd.png" src="../../_images/oob_ch_cmd.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-1: OOB Channel Supported Command.</span><a class="headerlink" href="#oob-ch-cmd" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="oob-cycle-type">
+<a class="reference internal image-reference" href="../../_images/oob_cycle_type.PNG"><img alt="../../_images/oob_cycle_type.PNG" src="../../_images/oob_cycle_type.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-2: OOB Channel Supported Cycle Type.</span><a class="headerlink" href="#oob-cycle-type" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="oob-packet">
+<a class="reference internal image-reference" href="../../_images/oob_packet.png"><img alt="../../_images/oob_packet.png" src="../../_images/oob_packet.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 3-3: OOB (Tunneled SMBus) Message Packet Format</span><a class="headerlink" href="#oob-packet" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="oob-ch-status">
+<a class="reference internal image-reference" href="../../_images/oob_ch_status.PNG"><img alt="../../_images/oob_ch_status.PNG" src="../../_images/oob_ch_status.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-4: OOB Channel Status Field.</span><a class="headerlink" href="#oob-ch-status" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="put-oob">
+<a class="reference internal image-reference" href="../../_images/PUT_OOB.png"><img alt="../../_images/PUT_OOB.png" src="../../_images/PUT_OOB.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 3-5: PUT_OOB Operation.</span><a class="headerlink" href="#put-oob" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="ec-alert">
+<a class="reference internal image-reference" href="../../_images/EC_ALERT.png"><img alt="../../_images/EC_ALERT.png" src="../../_images/EC_ALERT.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 3-6: EC Alert and update the status.</span><a class="headerlink" href="#ec-alert" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="get-oob">
+<a class="reference internal image-reference" href="../../_images/GET_OOB.png"><img alt="../../_images/GET_OOB.png" src="../../_images/GET_OOB.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 3-7: GET_OOB Operation.</span><a class="headerlink" href="#get-oob" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+</section>
+<section id="espi-out-of-band-channel-usage">
+<h2>eSPI Out Of Band Channel Usage<a class="headerlink" href="#espi-out-of-band-channel-usage" title="Permalink to this heading"></a></h2>
+<p>The use of OOB differs from temperature monitoring techniques typical of I2C or PECI sensors.
+Instead of receiving nothing but responses to measurement commands sent from the EC,
+it is also possible for the EC to receive unsolicited OOB traffic from the Chipset for other reasons.
+To avoid confusion with commanded traffic, then, the OOB Channel’s Receiver should be Enabled at all times by default,
+with a buffer designated in SRAM. On receiving an interrupt for incoming data, EC firmware should check first to determine whether it is a response to a command.
+The following code segment config the SRAM address into the receive and transmit register to store the coming message for OOB channel.
+The configuration enables the receive channel to receive the data any time. The interface of send and receive OOB message are espi_xec_send_oob and espi_xec_receive_oob.
+The interrupt handler is function espi_oob_rx_handler.</p>
+<blockquote>
+<div><figure class="align-default" id="oob-init">
+<a class="reference internal image-reference" href="../../_images/oob_init.png"><img alt="../../_images/oob_init.png" src="../../_images/oob_init.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</section>
+<section id="espi-out-of-band-channel-communication-protocol">
+<h2>eSPI Out Of Band Channel Communication protocol<a class="headerlink" href="#espi-out-of-band-channel-communication-protocol" title="Permalink to this heading"></a></h2>
+<section id="introduction">
+<h3>Introduction<a class="headerlink" href="#introduction" title="Permalink to this heading"></a></h3>
+<p>This document outlines firmware support for SAFS implemented in an Embedded Controller (EC device) over eSPI as OUT-Of-Band (OOB) messages.
+All OOB messages and transaction must meet all these requirements detailed in this document that defined the rules of communication between the controller and target.
+Otherwise, the transaction is a don’t care.</p>
+<p>The target device supports an OOB maximum 64 bytes data size.
+This requires any OOB message with a payload size greater than 64 bytes to be broken up into two messages.
+This interface is designed to support maximum 64 bytes data.
+First, the priority is to ensure your customization data design is in the number of ranges 64.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This document assumes the maximum OOB data size is 64 bytes.</p>
+</div>
+</section>
+<section id="instruction-header-description">
+<h3>Instruction Header Description<a class="headerlink" href="#instruction-header-description" title="Permalink to this heading"></a></h3>
+<p>The message context header is a common header contained in each of the transaction messages. It used to help the system manages the messages’ data flow and route the message to specific instance device. It consists of an Instruction, instance, data size, data command and data content.
+The phase of the message and data context illustrate in the following table 3-8.</p>
+<blockquote>
+<div><figure class="align-default" id="phase-name">
+<a class="reference internal image-reference" href="../../_images/phase_name.PNG"><img alt="../../_images/phase_name.PNG" src="../../_images/phase_name.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-8: The Phase Name Description</span><a class="headerlink" href="#phase-name" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+</section>
+<section id="packet-data-format-description">
+<h3>Packet Data Format Description<a class="headerlink" href="#packet-data-format-description" title="Permalink to this heading"></a></h3>
+<p>This chapter illustrates the packet data format.
+It consists of message context and data context.
+The data context phase could be broken-up when it exceeds the OOB maximum size setting 64 Bytes,
+the data size phase indicates the data context length.
+The messages’ format show in the following table 3-9.</p>
+<blockquote>
+<div><figure class="align-default">
+<a class="reference internal image-reference" href="../../_images/controller_packet.PNG"><img alt="../../_images/controller_packet.PNG" src="../../_images/controller_packet.PNG" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<p>The package is great than 64 bytes which will be broken-up into multiple packages.
+The data context could be assembled later until all broken-up data arrived.
+The broken-up messages’ format show in the following table 3-10.</p>
+<blockquote>
+<div><figure class="align-default" id="controller-brockenup-packet">
+<a class="reference internal image-reference" href="../../_images/controller_brockenup_packet.PNG"><img alt="../../_images/controller_brockenup_packet.PNG" src="../../_images/controller_brockenup_packet.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-10: The controller Broken-up Packet Format</span><a class="headerlink" href="#controller-brockenup-packet" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+</section>
+<section id="target-packet-description">
+<h3>Target Packet Description<a class="headerlink" href="#target-packet-description" title="Permalink to this heading"></a></h3>
+<p>The target packet has fixed enhanced status, and the data format is as the following table 3-11.
+The target status description is in the table 3-12.
+The COMPLETION_FLAG Bit [0] indicates the controller’s operation if it’s successful and all set bits will be clean after reading.</p>
+<blockquote>
+<div><figure class="align-default" id="target-packet">
+<a class="reference internal image-reference" href="../../_images/target_packet.PNG"><img alt="../../_images/target_packet.PNG" src="../../_images/target_packet.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-11: The Target Packet Format</span><a class="headerlink" href="#target-packet" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="target-enhanced-packet">
+<a class="reference internal image-reference" href="../../_images/target_enhanced_status.png"><img alt="../../_images/target_enhanced_status.png" src="../../_images/target_enhanced_status.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-12: The target Enhanced_Status fields description.</span><a class="headerlink" href="#target-enhanced-packet" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+</section>
+<section id="instruction-endings-list-description">
+<h3>Instruction Endings List Description<a class="headerlink" href="#instruction-endings-list-description" title="Permalink to this heading"></a></h3>
+<blockquote>
+<div><figure class="align-default" id="instruction-phase">
+<a class="reference internal image-reference" href="../../_images/instruction_phase.PNG"><img alt="../../_images/instruction_phase.PNG" src="../../_images/instruction_phase.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-13: The target Enhanced_Status fields description.</span><a class="headerlink" href="#instruction-phase" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+</section>
+<section id="controller-data-endings-list-description">
+<h3>Controller Data Endings List Description<a class="headerlink" href="#controller-data-endings-list-description" title="Permalink to this heading"></a></h3>
+<blockquote>
+<div><figure class="align-default" id="controller-data-ending-list">
+<a class="reference internal image-reference" href="../../_images/controller_data_ending_list.PNG"><img alt="../../_images/controller_data_ending_list.PNG" src="../../_images/controller_data_ending_list.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-14: The Controller Data Endings List.</span><a class="headerlink" href="#controller-data-ending-list" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+</section>
+<section id="target-data-endings-list">
+<h3>Target Data Endings List<a class="headerlink" href="#target-data-endings-list" title="Permalink to this heading"></a></h3>
+<blockquote>
+<div><figure class="align-default" id="target-data-ending-list">
+<a class="reference internal image-reference" href="features/espi/target_data_ending_list.png"><img alt="features/espi/target_data_ending_list.png" src="features/espi/target_data_ending_list.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-15: The Target Data Endings List.</span><a class="headerlink" href="#target-data-ending-list" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+</section>
+<section id="erpmc-calculation">
+<h3>eRPMC calculation<a class="headerlink" href="#erpmc-calculation" title="Permalink to this heading"></a></h3>
+<blockquote>
+<div><figure class="align-default" id="id5">
+<a class="reference internal image-reference" href="../../_images/erpmc_calculation.PNG"><img alt="../../_images/erpmc_calculation.PNG" src="../../_images/erpmc_calculation.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-16: The eRPMC calculation formula definition.</span><a class="headerlink" href="#id5" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="erpmc-calculation2">
+<a class="reference internal image-reference" href="../../_images/erpmc_calculation2.PNG"><img alt="../../_images/erpmc_calculation2.PNG" src="../../_images/erpmc_calculation2.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Table 3-17: The eRPMC extended status definition.</span><a class="headerlink" href="#erpmc-calculation2" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+</section>
+</section>
+</section>
+<section id="espi-flash-channel">
+<h1>eSPI Flash Channel<a class="headerlink" href="#espi-flash-channel" title="Permalink to this heading"></a></h1>
+<section id="psp-vs-ec-for-mafs-design">
+<h2>PSP vs EC For MAFS Design<a class="headerlink" href="#psp-vs-ec-for-mafs-design" title="Permalink to this heading"></a></h2>
+<p>Current AMD Master Attached Flash Sharing (MAFS) scheme involves x86 cores to be constantly interrupted to handle SPI Flash access. The SPI Flash accesses are mainly Write/Read/Erase. This is deemed as a performance degradation.</p>
+<p>The requirement is to provide EC with a design solution which does not interrupt x86 cores but still allows EC to proper access SPI Flash.</p>
+<p>This design specification focuses on PSP firmware solutions and expands its scope for EC or Super I/O usage. Throughout this design document, SPI Flash and SPI ROM will be used interchangeably. This design specification is also applicable for Super I/O.</p>
+</section>
+<section id="pre-requisites">
+<h2>Pre-requisites<a class="headerlink" href="#pre-requisites" title="Permalink to this heading"></a></h2>
+<p>EC has physical access to GPIO pin GENINT1_L_AGPIO89_PSP_INTR0.</p>
+<p>SMU needs to honor the semaphore mechanism so that eSPI controller provides coordination of the access between PSP and SMU to avoid any race condition.</p>
+</section>
+<section id="amd-psp-enabled-ec-espi-spi-rom-access-system-workflow">
+<h2>AMD PSP Enabled EC eSPI SPI-ROM Access System workflow<a class="headerlink" href="#amd-psp-enabled-ec-espi-spi-rom-access-system-workflow" title="Permalink to this heading"></a></h2>
+<blockquote>
+<div><figure class="align-default" id="psp-enabled-saf">
+<a class="reference internal image-reference" href="../../_images/psp_enabled_saf.PNG"><img alt="../../_images/psp_enabled_saf.PNG" src="../../_images/psp_enabled_saf.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-1: AMD PSP Enabled EC eSPI SPI-ROM Access System Overview</span><a class="headerlink" href="#psp-enabled-saf" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+<p>EC places SPI-ROM transactions into eSPI buffer. Depending on transaction types(write/read), EC shall follow the packet data format outlined and defined in Figure 4-1-3: Peripheral Memory Write Packet Data Format and Figure 5-4-1-4: Peripheral Memory Read Packet Data Format.</p>
+<p>EC toggles GPIO pin GENINT1_L_AGPIO89_PSP_INTR0 as door-bell signal to PSP. This door-bell signal is interrupt based which generates interrupt to PSP. PSP is responsible to configure the GPIO and FCH for interrupt to be properly generated to PSP. This involves initialization of GPIO, RSMU interrupt logics, setting FCH interrupt input enable bit, GENINT1_L_AGPIO89_PSP_INTR0 configurations, etc. The edge trigger mode is used.</p>
+<p>Once PSP receives this door-bell signal, it controls the eSPI controller to interact with EC.  PSP then consumes the eSPI buffer and faithfully conducts the SPI-ROM transaction through Rom Armor V2 Client version.  For detailed PSP-EC communication protocol, please refer to the section “PSP-EC eSPI controller communication protocol”.</p>
+<p>The eSPI buffer size is configurable with maximum size of 128B. EC shall truncate and streamline its data transaction into multiple of 128B, if the entire data transaction size is bigger than 128B.</p>
+<blockquote>
+<div><figure class="align-default" id="memory-write">
+<a class="reference internal image-reference" href="../../_images/memory_write.png"><img alt="../../_images/memory_write.png" src="../../_images/memory_write.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-2: Peripheral Memory Write Packet Data Format</span><a class="headerlink" href="#memory-write" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="memory-read">
+<a class="reference internal image-reference" href="../../_images/memory_read.png"><img alt="../../_images/memory_read.png" src="../../_images/memory_read.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-3: Peripheral Memory Read Packet Data Format</span><a class="headerlink" href="#memory-read" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="completion-wo-data">
+<a class="reference internal image-reference" href="../../_images/completion_wo_data.png"><img alt="../../_images/completion_wo_data.png" src="../../_images/completion_wo_data.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-4: Peripheral Memory or I/O Completion with and Without Data Packet Format</span><a class="headerlink" href="#completion-wo-data" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="fa-cmd">
+<a class="reference internal image-reference" href="../../_images/fa_cmd.PNG"><img alt="../../_images/fa_cmd.PNG" src="../../_images/fa_cmd.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-5: Flash Access Channel Supported Command.</span><a class="headerlink" href="#fa-cmd" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="fa-cycle">
+<a class="reference internal image-reference" href="../../_images/fa_cycle.PNG"><img alt="../../_images/fa_cycle.PNG" src="../../_images/fa_cycle.PNG" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-6: Flash Access Channel Supported Cycle Type.</span><a class="headerlink" href="#fa-cycle" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+</section>
+<section id="psp-ec-espi-controller-communication-protocol">
+<h2>PSP-EC eSPI controller communication protocol<a class="headerlink" href="#psp-ec-espi-controller-communication-protocol" title="Permalink to this heading"></a></h2>
+<p>The following protocol is used to facilitate PSP-EC communication via eSPI controller.</p>
+<p>eSPI controller supports software-based Flash Rom sharing. eSPI controller hardware will automatically send down “GET_FLASH_NP” to fetch and store eSPI slave’s flash requests (Flash read/write/erase) to register RX FIFO.</p>
+<p>PSP checks if the FLASH_REQ_INT is raised as an indicator that EC has raises the request for access SPI-ROM.</p>
+<blockquote>
+<div><blockquote>
+<div><figure class="align-default" id="flash-req">
+<a class="reference internal image-reference" href="../../_images/flash_req.png"><img alt="../../_images/flash_req.png" src="../../_images/flash_req.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<p>SMU is also using eSPI. So, there is a need to use semaphore mechanism to coordinate the access to eSPI and thus avoids any race condition conflict.
+PSP is the SW component outlined in below table.</p>
+<blockquote>
+<div><figure class="align-default" id="espi-misc">
+<a class="reference internal image-reference" href="../../_images/espi_misc.PNG"><img alt="../../_images/espi_misc.PNG" src="../../_images/espi_misc.PNG" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</div></blockquote>
+<p>Once the semaphore is acquired, PSP then follows the PPR to:</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>Acquire SPI-ROM transaction data in the eSPI buffer from EC.</p></li>
+<li><p>Place back SPI-ROM transaction data back to the eSPI buffer for EC to consume. (E.g., EC wants to read access to SPI-ROM)</p></li>
+</ul>
+</div></blockquote>
+<p>One is GET_FLASH_NP for upstream and PUT_FLASH_C for downstream access. Detailed steps are captured below in red. Note that PSP parses the structure defined in figure 2.</p>
+<p>More specifically the length parameter is stored in below UPCMD_HDATA1 and UPCMD_HDATA2 field.</p>
+<blockquote>
+<div><figure class="align-default" id="upcmd">
+<a class="reference internal image-reference" href="../../_images/UPCMD.png"><img alt="../../_images/UPCMD.png" src="../../_images/UPCMD.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<p>The actual access to SPI-ROM is conducted via Rom Armor V2 Client version which is inside PSP.  The details of Rom Armor V2 is beyond the scope of this design specification. For more details of the Rom Armor V2, please refer to the NDA document of Rom Armor porting guide.</p>
+<p>After Rom Armor V2 is used, PSP further responds back to EC by filling out eSPI data structure outlined in Figure3.  Again, the sequence in section in red is needed.</p>
+<p>Note that if the eSPI buffer size is configurable with maximum size of 128B. both EC and PSP truncate and streamline its data transaction into multiple of 128B when sending data back to EC, if the entire data transaction size is bigger than 128B. This involves write 1 (write 1 to clear) to FLASH_REQ_INT, so that the next packet can be properly sent.</p>
+<p>Security considerations: PSP securitizes and rejects any eSPI access request to PSP NV storage area in the SPI-ROM.</p>
+<blockquote>
+<div><figure class="align-default" id="flash-seq">
+<a class="reference internal image-reference" href="../../_images/flash_seq.png"><img alt="../../_images/flash_seq.png" src="../../_images/flash_seq.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<p>Note: w.r.t: “GPIO pin GENINT1_L_AGPIO89_PSP_INTR0 acts as door-bell signal for PSP”</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>For RMB, PSP uses GPIO89 as door-bell.</p></li>
+<li><p>For PHX, PSP use internal register as door-bell, for PHX, eSPIx34 BIT7 is used as interrupt bit.</p></li>
+<li><p>PSP - <a class="reference external" href="https://ontrack-internal.amd.com/browse/FWDEV-41486">https://ontrack-internal.amd.com/browse/FWDEV-41486</a></p></li>
+<li><p>EC - <a class="reference external" href="https://ontrack-internal.amd.com/browse/FWDEV-41487">https://ontrack-internal.amd.com/browse/FWDEV-41487</a></p></li>
+</ul>
+</div></blockquote>
+</section>
+<section id="safs-mode">
+<h2>SAFS Mode<a class="headerlink" href="#safs-mode" title="Permalink to this heading"></a></h2>
+</section>
+<section id="boot-from-espi-safs">
+<h2>Boot from ESPI SAFS<a class="headerlink" href="#boot-from-espi-safs" title="Permalink to this heading"></a></h2>
+<p>The existing design supports to boot from ROM per eSPI peripheral channel (memory read 32 or memory write 32), which is enabled by a strap to the design input espi_rom_strap.
+And now with SAFS channel implemented, it shall facilitate PSP or HOST to access MMIO with ROM address per SAFS flash channel, and a new strap option shall be added to enable this feature to a new design input espi_safs_strap (Note 1).</p>
+<p>PSP or Host can always use MMIO read or write with ROM address to access ROM at any time, and controller shall take care to convert those MMIO read or write to SAFS protocol.
+For any Put_Flash_NP, controller will ensure it shall not be issued down to device until FLASH_NP_FREE becomes 1b. Once FLASH_C_AVAIL becomes 1b, controller shall automatically issue GET_FLASH_C to device to get it.</p>
+<p>Note 1. Plz refer to FCH IOMUX for the strap setting as the following table.</p>
+<blockquote>
+<div><figure class="align-default" id="boot-from-saf">
+<a class="reference internal image-reference" href="../../_images/boot_from_saf.png"><img alt="../../_images/boot_from_saf.png" src="../../_images/boot_from_saf.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</section>
+<section id="no-espi-initialization-taken">
+<h2>No eSPI Initialization Taken<a class="headerlink" href="#no-espi-initialization-taken" title="Permalink to this heading"></a></h2>
+<p>In the early stage of system boot, PSP or HOST might directly send MMIO read with ROM address to eSPI controller for offchip ROM fetching without any eSPI initialization taken.</p>
+<p>As default, device behaves with:</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>Non-Alert mode, Single I/O mode, 20MHz, CRC disabled, 16 bytes of wait time.</p></li>
+<li><p>Flash Access Channel Maximum Read Request Size as 64 bytes.</p></li>
+<li><p>Flash Access Channel Maximum Payload Size Slelected as 64 bytes</p></li>
+<li><p>Flash Block Erase Size as 4K bytes</p></li>
+<li><p>Flash Sharing Mode as HwInit</p></li>
+<li><p>Flash Access Channel Enable as disabled.</p></li>
+</ul>
+</div></blockquote>
+<p>For the minimum setting to be required for boot from ROM, controller need take below action:</p>
+<blockquote>
+<div><ol class="arabic simple">
+<li><p>send in-band reset.</p></li>
+<li><p>Send SET_CONFIGURATION to enable VW channel for device first (with data 0x1 and address 0x20),</p></li>
+<li><p>Then poll device VW channel readiness (to get 0x20[1] to become 1)</p></li>
+<li><p>Send Platform Reset de-assertion VW to device (when ACPI negates PltRstB to controller)</p></li>
+<li><p>Send SET_CONFIGURATION to set SAFS selected and enable Flash Channel for device (address 0x40 with data 0x0000_1925)</p></li>
+<li><p>Poll device SAFS channel readiness (to get 0x40[1] to become 1)</p></li>
+</ol>
+</div></blockquote>
+<p>Note: controller won’t observe Alert input until tINIT is met.</p>
+<p>Once these steps are done, controller can execute MMIO read from or write to SAFS ROM.</p>
+<p>There’s no timeline defined to poll and get the SAFS readiness from device, and a status register is added to tell which step the hardware initialization execution reaches.</p>
+<blockquote>
+<div><figure class="align-default" id="espi-reserved">
+<a class="reference internal image-reference" href="../../_images/espi_reserved.PNG"><img alt="../../_images/espi_reserved.PNG" src="../../_images/espi_reserved.PNG" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</section>
+<section id="espi-configuration">
+<h2>eSPI Configuration<a class="headerlink" href="#espi-configuration" title="Permalink to this heading"></a></h2>
+<p>The sequence of eSPI configuration process.</p>
+<blockquote>
+<div><figure class="align-default" id="espi-config2">
+<a class="reference internal image-reference" href="../../_images/espi_config2.png"><img alt="../../_images/espi_config2.png" src="../../_images/espi_config2.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-7: Send In-Band-Reset.</span><a class="headerlink" href="#espi-config2" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="espi-config3">
+<a class="reference internal image-reference" href="../../_images/espi_config3.png"><img alt="../../_images/espi_config3.png" src="../../_images/espi_config3.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-8: SET_CONFIGURATION, offset_20H (Set Virtual Wire Channel Enable)</span><a class="headerlink" href="#espi-config3" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="id6">
+<a class="reference internal image-reference" href="../../_images/espi_config4.png"><img alt="../../_images/espi_config4.png" src="../../_images/espi_config4.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-9: GET_CONFIGURATION, offset_20H (Get Virtual Wire Channel Is Not Ready)</span><a class="headerlink" href="#id6" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="espi-config5">
+<a class="reference internal image-reference" href="../../_images/espi_config5.png"><img alt="../../_images/espi_config5.png" src="../../_images/espi_config5.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-10: GET_CONFIGURATION, offset_20H (Get Virtual Wire Channel Is Ready)</span><a class="headerlink" href="#espi-config5" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="espi-config6">
+<a class="reference internal image-reference" href="../../_images/espi_config6.png"><img alt="../../_images/espi_config6.png" src="../../_images/espi_config6.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-11: PUT_VWIRE (dessert VW ESPI_VWIRE_SIGNAL_PLTRST)</span><a class="headerlink" href="#espi-config6" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="espi-config7">
+<a class="reference internal image-reference" href="../../_images/espi_config7.png"><img alt="../../_images/espi_config7.png" src="../../_images/espi_config7.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-12: SET_CONFIGURATION, offset_40H (Set Flash Channel Enable)</span><a class="headerlink" href="#espi-config7" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="espi-config8">
+<a class="reference internal image-reference" href="../../_images/espi_config8.png"><img alt="../../_images/espi_config8.png" src="../../_images/espi_config8.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-13: GET_CONFIGURATION, offset_40H (Get Flash Channel Is Not Ready)</span><a class="headerlink" href="#espi-config8" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="espi-config9">
+<a class="reference internal image-reference" href="../../_images/espi_config9.png"><img alt="../../_images/espi_config9.png" src="../../_images/espi_config9.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-14: GET_CONFIGURATION, offset_40H (Get Flash Channel Is Ready)</span><a class="headerlink" href="#espi-config9" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="espi-config10">
+<a class="reference internal image-reference" href="../../_images/espi_config10.png"><img alt="../../_images/espi_config10.png" src="../../_images/espi_config10.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-15: PUT_FLASH_NP (Read SPI_ROM Address 0x0020000 if it’s SAFS mode)</span><a class="headerlink" href="#espi-config10" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+<figure class="align-default" id="espi-config11">
+<a class="reference internal image-reference" href="../../_images/espi_config11.png"><img alt="../../_images/espi_config11.png" src="../../_images/espi_config11.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Figure 4-16: GET_VWIRE (EC Send ESPI_VWIRE_SIGNAL_SLV_BOOT_DONE &amp; ESPI_VWIRE_SIGNAL_SLV_BOOT_STS)</span><a class="headerlink" href="#espi-config11" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</div></blockquote>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, Advanced Micro Devices, Inc. All rights reserved..</p>
+  </div>
+
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

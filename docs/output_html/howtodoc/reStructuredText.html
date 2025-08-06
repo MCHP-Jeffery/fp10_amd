@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>reStructuredText Primer &mdash; AMD Zephyr EC Documentation</title>
+      <link rel="stylesheet" href="../_static/pygments.css" type="text/css" />
+      <link rel="stylesheet" href="../_static/css/theme.css" type="text/css" />
+  <!--[if lt IE 9]>
+    <script src="../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+        <script src="../_static/jquery.js"></script>
+        <script src="../_static/_sphinx_javascript_frameworks_compat.js"></script>
+        <script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js"></script>
+        <script src="../_static/doctools.js"></script>
+        <script src="../_static/sphinx_highlight.js"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Features" href="../features/index.html" />
+    <link rel="prev" title="Getting Started" href="installion.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            AMD Zephyr EC
+              <img src="../_static/AMD_Logo.svg" class="logo" alt="Logo"/>
+          </a>
+              <div class="version">
+                0.01
+              </div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../introduction/index.html">Document Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/index.html">Developing with AMD Zephyr</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../codingrule/index.html">Coding Style</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">How to Write AMD Zephyr EC Specification</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="index.html#tutorial-description">Tutorial Description</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="installion.html">Getting Started</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">reStructuredText Primer</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#sections">Sections</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#inline-markup">Inline Markup</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#hyperlink">HyperLink</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#images">Images</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#bulleted-list">Bulleted List</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#table">Table</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#code-block">Code-Block</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#use-notes-and-warnings">Use Notes and Warnings</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../features/index.html">Features</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">AMD Zephyr EC</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">How to Write AMD Zephyr EC Specification</a></li>
+      <li class="breadcrumb-item active">reStructuredText Primer</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="restructuredtext-primer">
+<span id="rstprimer"></span><h1>reStructuredText Primer<a class="headerlink" href="#restructuredtext-primer" title="Permalink to this heading"></a></h1>
+<p><em>reStructuredText (reST) is the default plaintext markup language used by both Docutils and Sphinx. Docutils provides
+the basic reStructuredText syntax, while Sphinx extends this to support additional functionality.</em></p>
+<section id="sections">
+<h2>Sections<a class="headerlink" href="#sections" title="Permalink to this heading"></a></h2>
+<div class="highlight-rst notranslate"><div class="highlight"><pre><span></span><span class="gh">HeadLine1 with overline, for parts</span>
+<span class="gh">##################################</span>
+
+<span class="gh">HeadLine2 with overline, for chapters</span>
+<span class="gh">*************************************</span>
+
+<span class="gh">HeadLine3 for sections</span>
+<span class="gh">======================</span>
+
+<span class="gh">HeadLine4 for subsections</span>
+<span class="gh">-------------------------</span>
+</pre></div>
+</div>
+<p>Result:</p>
+<figure class="align-default" id="section-header">
+<a class="reference internal image-reference" href="../_images/sections.png"><img alt="../_images/sections.png" src="../_images/sections.png" style="width: 600px;" /></a>
+<figcaption>
+<p><span class="caption-text">Section headers</span><a class="headerlink" href="#section-header" title="Permalink to this image"></a></p>
+</figcaption>
+</figure>
+</section>
+<section id="inline-markup">
+<h2>Inline Markup<a class="headerlink" href="#inline-markup" title="Permalink to this heading"></a></h2>
+<p>One asterisk: for emphasis (italics)</p>
+<div class="highlight-rst notranslate"><div class="highlight"><pre><span></span><span class="ge">*text*</span>
+</pre></div>
+</div>
+<p>Result: <em>text</em></p>
+<p>Two asterisks: for strong emphasis (boldface)</p>
+<div class="highlight-rst notranslate"><div class="highlight"><pre><span></span><span class="gs">**text**</span>
+</pre></div>
+</div>
+<p>Result: <strong>text</strong></p>
+<p>backquotes: for code samples</p>
+<div class="highlight-rst notranslate"><div class="highlight"><pre><span></span><span class="s">``text``</span>
+</pre></div>
+</div>
+<p>Result: <code class="docutils literal notranslate"><span class="pre">text</span></code></p>
+</section>
+<section id="hyperlink">
+<h2>HyperLink<a class="headerlink" href="#hyperlink" title="Permalink to this heading"></a></h2>
+<p>Use ` Link text &lt;<a class="reference external" href="https://domain.invalid/">https://domain.invalid/</a>&gt; ` _ for inline web links.</p>
+<div class="highlight-rst notranslate"><div class="highlight"><pre><span></span><span class="s">`Sphinx`_</span>
+<span class="p">..</span> <span class="nt">_Sphinx:</span> https://www.sphinx-doc.org/en/master/
+</pre></div>
+</div>
+<p>Result: <a class="reference external" href="https://www.sphinx-doc.org/en/master/">Sphinx</a></p>
+</section>
+<section id="images">
+<h2>Images<a class="headerlink" href="#images" title="Permalink to this heading"></a></h2>
+<div class="highlight-rst notranslate"><div class="highlight"><pre><span></span><span class="p">..</span> <span class="ow">figure</span><span class="p">::</span> img/sections.png
+   <span class="nc">:width:</span> 600px
+   <span class="nc">:name:</span> section-header
+
+Section headers
+</pre></div>
+</div>
+</section>
+<section id="bulleted-list">
+<h2>Bulleted List<a class="headerlink" href="#bulleted-list" title="Permalink to this heading"></a></h2>
+<div class="highlight-rst notranslate"><div class="highlight"><pre><span></span><span class="m">-</span>  Bulleted list 1.
+<span class="m">-</span>  Bulleted list 2.
+<span class="m">-</span>  Bulleted list 3.
+
+<span class="m">#.</span> Numbered list 1.
+<span class="m">#.</span> Numbered list 2.
+<span class="m">#.</span> Numbered list 3.
+</pre></div>
+</div>
+<p>Result:</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>Bulleted list 1.</p></li>
+<li><p>Bulleted list 2.</p></li>
+<li><p>Bulleted list 3.</p></li>
+</ul>
+<ol class="arabic simple">
+<li><p>Numbered list 1.</p></li>
+<li><p>Numbered list 2.</p></li>
+<li><p>Numbered list 3.</p></li>
+</ol>
+</div></blockquote>
+</section>
+<section id="table">
+<h2>Table<a class="headerlink" href="#table" title="Permalink to this heading"></a></h2>
+<div class="highlight-rst notranslate"><div class="highlight"><pre><span></span><span class="p">..</span> <span class="ow">csv-table</span><span class="p">::</span>
+   <span class="nc">:header:</span> &quot;Header 1&quot;, &quot;Header 2&quot;, &quot;Header 3&quot;
+
+    &quot;body row 1, column 1 &quot;, &quot;column 2&quot;, &quot;column 3&quot;
+    &quot;body row 2, column 1 &quot;, &quot;column 2&quot;, &quot;column 3&quot;
+    &quot;body row 3, column 1 &quot;, &quot;column 2&quot;, &quot;column 3&quot;
+</pre></div>
+</div>
+<p>Result:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Header 1</p></th>
+<th class="head"><p>Header 2</p></th>
+<th class="head"><p>Header 3</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>body row 1, column 1</p></td>
+<td><p>column 2</p></td>
+<td><p>column 3</p></td>
+</tr>
+<tr class="row-odd"><td><p>body row 2, column 1</p></td>
+<td><p>column 2</p></td>
+<td><p>column 3</p></td>
+</tr>
+<tr class="row-even"><td><p>body row 3, column 1</p></td>
+<td><p>column 2</p></td>
+<td><p>column 3</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="code-block">
+<h2>Code-Block<a class="headerlink" href="#code-block" title="Permalink to this heading"></a></h2>
+<div class="highlight-rst notranslate"><div class="highlight"><pre><span></span><span class="p">..</span> <span class="ow">code-block</span><span class="p">::</span> bash
+
+echo &#39;export PATH=~/.local/bin:&quot;$PATH&quot;&#39; &gt;&gt; ~/.bashrc
+source ~/.bashrc
+</pre></div>
+</div>
+<p>Result:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">echo</span><span class="w"> </span><span class="s1">&#39;export PATH=~/.local/bin:&quot;$PATH&quot;&#39;</span><span class="w"> </span>&gt;&gt;<span class="w"> </span>~/.bashrc
+<span class="nb">source</span><span class="w"> </span>~/.bashrc
+</pre></div>
+</div>
+</section>
+<section id="use-notes-and-warnings">
+<h2>Use Notes and Warnings<a class="headerlink" href="#use-notes-and-warnings" title="Permalink to this heading"></a></h2>
+<div class="highlight-rst notranslate"><div class="highlight"><pre><span></span><span class="p">..</span> <span class="ow">note</span><span class="p">::</span>
+
+This is note text
+</pre></div>
+</div>
+<p>Result:</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This is note text</p>
+</div>
+<div class="highlight-rst notranslate"><div class="highlight"><pre><span></span><span class="p">..</span> <span class="ow">note</span><span class="p">::</span>
+
+This is warning text
+</pre></div>
+</div>
+<p>Result:</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>This is warning text</p>
+</div>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, Advanced Micro Devices, Inc. All rights reserved..</p>
+  </div>
+
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Board ID &mdash; AMD Zephyr EC Documentation</title>
+      <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+      <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+        <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/sphinx_highlight.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="AC/DC Switch" href="../acdcswitch/acdcswitch.html" />
+    <link rel="prev" title="Features" href="../index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            AMD Zephyr EC
+              <img src="../../_static/AMD_Logo.svg" class="logo" alt="Logo"/>
+          </a>
+              <div class="version">
+                0.01
+              </div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../introduction/index.html">Document Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/index.html">Developing with AMD Zephyr</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../codingrule/index.html">Coding Style</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../howtodoc/index.html">How to Write AMD Zephyr EC Specification</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../index.html">Features</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../index.html#overview">Overview</a><ul class="current">
+<li class="toctree-l3 current"><a class="current reference internal" href="#">Board ID</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#definitions">Definitions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#document-reference">Document Reference</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-execution-flow">Feature Execution Flow</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-implementation-details">Feature Implementation Details</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#firmware-domain-interactions">Firmware Domain Interactions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#firmware-interface">Firmware Interface</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-risk">Feature Risk</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-environment">Feature Verification Environment</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-test-plan-details">Feature Verification Test Plan details</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-unit-test-plan">Feature Verification Unit Test Plan</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#dependencies">Dependencies</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../acdcswitch/acdcswitch.html">AC/DC Switch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../charger/charger.html">AC Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../apml/apml.html">Advanced Platform Management Link (APML)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../battery/battery.html">Battery Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../button/button.html">Button</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../chargecurve/chargecurve.html">Battery device and charging curve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ecdebug/ecdebug.html">EC Debug</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../espidebug/espidebug.html">eSPI Diags Test Interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../init/init.html">EC Init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kbc/kbc.html">KBC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../lid/lid.html">Lid Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../pd/pd.html">Power Delivery over Type-c</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../powersequence/powersequence.html">Motherboard power sequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../stt/stt.html">Skin temperature tracking</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../syspwr/syspwr.html">System Power</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../spi/spi.html">SPI</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ucsi/ucsi.html">USCI Device support</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../wirelessmgm/wirelessmgm.html">Wireless Manageability</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">AMD Zephyr EC</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Features</a></li>
+      <li class="breadcrumb-item active">Board ID</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="board-id">
+<span id="boardid"></span><h1>Board ID<a class="headerlink" href="#board-id" title="Permalink to this heading"></a></h1>
+<p>Board id can indicate PCB part number, serial number, memory type, etc. User can get board corresponding information they want from this feature. EC and BIOS can use this to distinguish board when programming.</p>
+<section id="definitions">
+<h2>Definitions<a class="headerlink" href="#definitions" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>X86 - Main processors executing the x86 Instruction Set Architecture</p></li>
+<li><p>PSP - Platform Security Processor</p></li>
+<li><p>PSP FW - Security firmware executed by the PSP</p></li>
+<li><p>EC- Embedded Controller</p></li>
+<li><p>SBIOS - System Basic Input Output System</p></li>
+<li><p>EEPROM - Electrically-Erasable Programmable Read-Only Memory</p></li>
+</ul>
+</section>
+<section id="document-reference">
+<h2>Document Reference<a class="headerlink" href="#document-reference" title="Permalink to this heading"></a></h2>
+<p><a class="reference external" href="https://confluence.amd.com/display/BIOSC/AMD+CRB+Board+ID+description+and+summary">https://confluence.amd.com/display/BIOSC/AMD+CRB+Board+ID+description+and+summary</a></p>
+</section>
+<section id="feature-execution-flow">
+<h2>Feature Execution Flow<a class="headerlink" href="#feature-execution-flow" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>Factory flashed board id to EEPROM before leaving the factory.</p></li>
+<li><p>EC will R/W the EEPROM to get or flash board id table.</p></li>
+<li><p>BIOS can also get and flash board id through EC RAM.</p></li>
+</ul>
+<figure class="align-default" id="boardid-schematic">
+<a class="reference internal image-reference" href="../../_images/schematic3.PNG"><img alt="../../_images/schematic3.PNG" src="../../_images/schematic3.PNG" style="width: 400px;" /></a>
+</figure>
+<p>BoardId Schematic</p>
+</section>
+<section id="feature-implementation-details">
+<h2>Feature Implementation Details<a class="headerlink" href="#feature-implementation-details" title="Permalink to this heading"></a></h2>
+<p>I2C EEPROM data format.</p>
+<figure class="align-default" id="boardid-e2prom-format">
+<a class="reference internal image-reference" href="../../_images/E2PROM_format.PNG"><img alt="../../_images/E2PROM_format.PNG" src="../../_images/E2PROM_format.PNG" style="width: 600px;" /></a>
+</figure>
+<p>E2PROM Format</p>
+<p>ECRAM board id report format:</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="c1">//         SKU(0x44) hwLevel(0x45)</span>
+<span class="c1">//         ||        ||</span>
+<span class="c1">//         vv        vv</span>
+<span class="c1">// 102-D27012-00A REV31</span>
+<span class="c1">//     ^  ^     ^</span>
+<span class="c1">//     |  |     |</span>
+<span class="c1">//  pcbName     pcbRev(0x4E [7:4])</span>
+</pre></div>
+</div>
+<p>The original data read from I2C EEPROM is stored in below struct. And it maps same as format in I2C EEPROM.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">typedef</span><span class="w"> </span><span class="k">union</span><span class="w"> </span><span class="p">{</span>
+<span class="kt">uint8_t</span><span class="w"> </span><span class="n">arr</span><span class="p">[</span><span class="n">BOARD_ID_BUF_SIZE</span><span class="p">];</span><span class="w">                </span><span class="c1">// 256 bytes in use; 32 bytes reserved; so the structure can fully cover 6 pages</span>
+<span class="k">struct</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">pageBuf</span><span class="p">[</span><span class="n">BID_PAGE_LENGTH</span><span class="p">];</span>
+<span class="p">}</span><span class="w"> </span><span class="n">page</span><span class="p">[</span><span class="n">BID_MAX_PAGE_NUM</span><span class="p">];</span><span class="w">                      </span><span class="c1">// 6 pages by each has 48 bytes.</span>
+<span class="k">struct</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">board</span><span class="p">[</span><span class="n">BID_MAX_BOARD_NAME_LENGTH</span><span class="p">];</span><span class="w">    </span><span class="c1">// 0x00 - 0x1F</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">manfc</span><span class="p">[</span><span class="n">BID_MAX_MANFC_NAME_LENGTH</span><span class="p">];</span><span class="w">    </span><span class="c1">// 0x20 - 0x3F</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">pcb</span><span class="p">[</span><span class="mi">4</span><span class="p">];</span><span class="w">                              </span><span class="c1">// 0x40 - 0x43 from ASKII Board[4 .. 7]</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">sku</span><span class="p">;</span><span class="w">                                 </span><span class="c1">// 0x44        from Dec (Board[8 .. 9], MSB Board[8])</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">hwLevel</span><span class="p">;</span><span class="w">                             </span><span class="c1">// 0x45        from Dec (Board[18 .. 19], MSB Board[18])</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">specRework</span><span class="p">[</span><span class="mi">9</span><span class="p">];</span><span class="w">                       </span><span class="c1">// 0x46 - 0x4E</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">memType</span><span class="p">;</span><span class="w">                             </span><span class="c1">// 0x4F</span>
+<span class="w">   </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num</span><span class="p">;</span><span class="w">                              </span><span class="c1">// [3 .. 0]    Display as ECO%06d</span>
+<span class="w">      </span><span class="kt">uint8_t</span><span class="w">  </span><span class="n">flg</span><span class="p">[</span><span class="mi">4</span><span class="p">];</span><span class="w">                           </span><span class="c1">// [4 .. 7]    Display as %02X %02X %02X %02X</span>
+<span class="w">   </span><span class="p">}</span><span class="w"> </span><span class="n">eco</span><span class="p">[</span><span class="n">BID_MAX_ECO_NUM</span><span class="p">];</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">rsvd</span><span class="p">[</span><span class="mi">32</span><span class="p">];</span><span class="w">                            </span><span class="c1">// rsvd[0 .. 4] holds contents of physical address 0x40 .. 0x44</span>
+<span class="p">}</span><span class="w"> </span><span class="n">f</span><span class="p">;</span>
+<span class="p">}</span><span class="w"> </span><span class="n">T_BOARD_ID_SPACE</span><span class="p">;</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Then EC will cover the original data to internal buffer, which is reported to host via ECRAM.</p></li>
+<li><p>The PCB revision and board id are converted to logic number. While SKU, hardware level and memory type are same as original value.</p></li>
+<li><p>Host can read below struct from ECRAM offset 0x93. (byte0 - 0x93, byte1 - 0x94 …..)</p></li>
+</ul>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">typedef</span><span class="w"> </span><span class="k">union</span><span class="w"> </span><span class="p">{</span>
+<span class="kt">uint8_t</span><span class="w"> </span><span class="n">arr</span><span class="p">[</span><span class="n">BOARD_ID_EXPORTED_FIELD_LENGTH</span><span class="p">];</span>
+<span class="k">struct</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">pcbr</span><span class="w">  </span><span class="o">:</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span><span class="w"> </span><span class="c1">// byte0: pcb revision, 0 - &#39;00A&#39;, 1 - &#39;00B&#39;, 2 - &#39;00C&#39; ...</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">bid</span><span class="w">   </span><span class="o">:</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span><span class="w"> </span><span class="c1">// byte0: board id</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">sku</span><span class="p">;</span><span class="w">       </span><span class="c1">// byte1:</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">hwLevel</span><span class="p">;</span><span class="w">   </span><span class="c1">// byte2:</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">specRework</span><span class="p">[</span><span class="n">BOARD_ID_EXPORTED_FIELD_LENGTH</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">4</span><span class="p">];</span><span class="w"> </span><span class="c1">// byte3-8</span>
+<span class="w">   </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">memType</span><span class="p">;</span><span class="w">   </span><span class="c1">// byte9: memory id</span>
+<span class="p">}</span><span class="w"> </span><span class="n">f</span><span class="p">;</span>
+<span class="p">}</span><span class="w"> </span><span class="n">T_BOARD_ID_EXPORTED_FIELD</span><span class="p">;</span>
+</pre></div>
+</div>
+</section>
+<section id="firmware-domain-interactions">
+<h2>Firmware Domain Interactions<a class="headerlink" href="#firmware-domain-interactions" title="Permalink to this heading"></a></h2>
+<figure class="align-default" id="boardid-acpi-table">
+<a class="reference internal image-reference" href="../../_images/ACPI2.PNG"><img alt="../../_images/ACPI2.PNG" src="../../_images/ACPI2.PNG" style="width: 600px;" /></a>
+</figure>
+<p>ACPI Table</p>
+</section>
+<section id="firmware-interface">
+<h2>Firmware Interface<a class="headerlink" href="#firmware-interface" title="Permalink to this heading"></a></h2>
+<p>EC to SBIOS interface for board id.</p>
+</section>
+<section id="feature-risk">
+<h2>Feature Risk<a class="headerlink" href="#feature-risk" title="Permalink to this heading"></a></h2>
+<p>System can’t boot up or hang when EC or BIOS didn’t read correct board id.
+Some board flashed incorrect board id can’t boot up.</p>
+</section>
+<section id="feature-verification-environment">
+<h2>Feature Verification Environment<a class="headerlink" href="#feature-verification-environment" title="Permalink to this heading"></a></h2>
+<p>AMD CRB board</p>
+</section>
+<section id="feature-verification-test-plan-details">
+<h2>Feature Verification Test Plan details<a class="headerlink" href="#feature-verification-test-plan-details" title="Permalink to this heading"></a></h2>
+<p><a class="reference external" href="http://atm/atm/#/TestCases/2789420">http://atm/atm/#/TestCases/2789420</a></p>
+</section>
+<section id="feature-verification-unit-test-plan">
+<h2>Feature Verification Unit Test Plan<a class="headerlink" href="#feature-verification-unit-test-plan" title="Permalink to this heading"></a></h2>
+<p>Before check board ID info, please get the correct info from Board design team. Board ID of a project is consistent.
+Boot to UEFI shell, run AMDBRDID_v0.4.efi, check Manufacture Area/User Area/Memory type/ECO Status, make sure all info can show correct.</p>
+<blockquote>
+<div><p><code class="docutils literal notranslate"><span class="pre">\\valfs\swqa\Tools\AMDBRDID\AMDBRDID_v0.4.efi</span></code></p>
+</div></blockquote>
+</section>
+<section id="dependencies">
+<h2>Dependencies<a class="headerlink" href="#dependencies" title="Permalink to this heading"></a></h2>
+<p>Board should have EEPROM to store board id. Make sure it has been flashed right board id.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, Advanced Micro Devices, Inc. All rights reserved..</p>
+  </div>
+
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

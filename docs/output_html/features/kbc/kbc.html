@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KBC &mdash; AMD Zephyr EC Documentation</title>
+      <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+      <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+        <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/sphinx_highlight.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="Lid Device" href="../lid/lid.html" />
+    <link rel="prev" title="EC Init" href="../init/init.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            AMD Zephyr EC
+              <img src="../../_static/AMD_Logo.svg" class="logo" alt="Logo"/>
+          </a>
+              <div class="version">
+                0.01
+              </div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../introduction/index.html">Document Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/index.html">Developing with AMD Zephyr</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../codingrule/index.html">Coding Style</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../howtodoc/index.html">How to Write AMD Zephyr EC Specification</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../index.html">Features</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../index.html#overview">Overview</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../boardid/boardid.html">Board ID</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../acdcswitch/acdcswitch.html">AC/DC Switch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../charger/charger.html">AC Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../apml/apml.html">Advanced Platform Management Link (APML)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../battery/battery.html">Battery Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../button/button.html">Button</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../chargecurve/chargecurve.html">Battery device and charging curve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ecdebug/ecdebug.html">EC Debug</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../espidebug/espidebug.html">eSPI Diags Test Interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../init/init.html">EC Init</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">KBC</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#definitions">Definitions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#document-reference">Document Reference</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-description">Feature Description</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-implementation-details">Feature Implementation Details</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-firmware-domain-interactions">Feature Firmware Domain Interactions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#firmware-interface">Firmware Interface</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-risk">Feature Risk</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-environment">Feature Verification Environment</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-test-plan-details">Feature Verification Test Plan details</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-unit-test-plan">Feature Verification Unit Test Plan</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#dependencies">Dependencies</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../lid/lid.html">Lid Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../pd/pd.html">Power Delivery over Type-c</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../powersequence/powersequence.html">Motherboard power sequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../stt/stt.html">Skin temperature tracking</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../syspwr/syspwr.html">System Power</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../spi/spi.html">SPI</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ucsi/ucsi.html">USCI Device support</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../wirelessmgm/wirelessmgm.html">Wireless Manageability</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">AMD Zephyr EC</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Features</a></li>
+      <li class="breadcrumb-item active">KBC</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="kbc">
+<span id="id1"></span><h1>KBC<a class="headerlink" href="#kbc" title="Permalink to this heading"></a></h1>
+<p>Initially, the EC was conceived as a Keyboard System Controller (KSC),
+and its purpose was to realize the 8042 spec from IBM 8042 IBM design guide.
+The core function of keyboard controllers was to inform the CPU when a key was pressed or released.
+They also managed auxiliary devices such as a mouse. However, the KSC kept evolving to the point where it handles more responsibilities than just PS/2 devices.
+Therefore, today every 8042 command/behavior became a subset of the Embedded Controller chip.
+In modern PC systems, the EC can receive 8042 commands from either BIOS or the PS/2 windows driver.</p>
+<section id="definitions">
+<h2>Definitions<a class="headerlink" href="#definitions" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>X86 - Main processors executing the x86 Instruction Set Architecture</p></li>
+<li><p>EC- Embedded Controller</p></li>
+<li><p>8042 KBC - 8042 EMULATED KEYBOARD CONTROLLER</p></li>
+<li><p>KSCAN - KEYBOARD SCAN INTERFACE</p></li>
+</ul>
+</section>
+<section id="document-reference">
+<h2>Document Reference<a class="headerlink" href="#document-reference" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>MEC170x datasheet</p></li>
+<li><p>8042 Keyboard Controller (From IBM Technical Reference Manual) <a class="reference external" href="http://64bitos.tistory.com/attachment/cfile29.uf&#64;02784B4D50F966F12C3160.pdf">http://64bitos.tistory.com/attachment/cfile29.uf&#64;02784B4D50F966F12C3160.pdf</a></p></li>
+</ul>
+</section>
+<section id="feature-description">
+<h2>Feature Description<a class="headerlink" href="#feature-description" title="Permalink to this heading"></a></h2>
+<p>KSCAN driver can get row and column data when user press or release one key.
+Row and column data will be translated to a specific key number through keymap.
+The key number then will be sent to host through port 0x60.
+Below is a matrix keyboard keymap.</p>
+<figure class="align-default" id="kbc-schematic">
+<a class="reference internal image-reference" href="../../_images/schematic6.PNG"><img alt="../../_images/schematic6.PNG" src="../../_images/schematic6.PNG" style="width: 400px;" /></a>
+</figure>
+<figure class="align-default" id="key-matrix">
+<a class="reference internal image-reference" href="../../_images/key_matrix.png"><img alt="../../_images/key_matrix.png" src="../../_images/key_matrix.png" style="width: 400px;" /></a>
+</figure>
+<p>Host can send commands and data to 8042KBC through port 0x60/0x64.
+And 8042KBC can ack data to host through 0x60.
+Below is an example of an 8042KBC command sequence needed to initialize
+the keyboard in BIOS context.</p>
+<figure class="align-default" id="kbc-cmd">
+<a class="reference internal image-reference" href="../../_images/kbc_cmd.PNG"><img alt="../../_images/kbc_cmd.PNG" src="../../_images/kbc_cmd.PNG" style="width: 400px;" /></a>
+</figure>
+<p>Communication between EC 8042 module and host through port60/64 is hardware behaviour.
+EC firmware will use below register to program. Host can also access register through
+port 0x60/0x64.</p>
+<figure class="align-default" id="kbc-port">
+<a class="reference internal image-reference" href="../../_images/kbc_port.PNG"><img alt="../../_images/kbc_port.PNG" src="../../_images/kbc_port.PNG" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="kbc-register1">
+<a class="reference internal image-reference" href="../../_images/kbc_register1.png"><img alt="../../_images/kbc_register1.png" src="../../_images/kbc_register1.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="kbc-register2">
+<a class="reference internal image-reference" href="../../_images/kbc_register2.png"><img alt="../../_images/kbc_register2.png" src="../../_images/kbc_register2.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="kbc-register3">
+<a class="reference internal image-reference" href="../../_images/kbc_register3.png"><img alt="../../_images/kbc_register3.png" src="../../_images/kbc_register3.png" style="width: 600px;" /></a>
+</figure>
+<ul class="simple">
+<li><p>For example, IBF(Keyboard Status Read Register bit 1) set to “1”</p></li>
+</ul>
+<p>whenever the Host writes data or a command into the HOST_EC Data / CMD Register.
+When this bit is set, the EC’s IBF interrupt is asserted, if enabled.
+When the EC reads the Data/CMD Register, this bit is automatically reset and the
+interrupt is cleared.
+- When EC send data to host, firmware needs to write a byte of data into the EC_HOST Data / AUX Data Register.
+OBF(Keyboard Status Read Register bit 0) will be set and automatically cleared by hardware when host read the data.</p>
+</section>
+<section id="feature-implementation-details">
+<h2>Feature Implementation Details<a class="headerlink" href="#feature-implementation-details" title="Permalink to this heading"></a></h2>
+<p>KSCAN Add customized keymap for specific matrix keyboard.
+Different keyboards have different map. Below is the keymap AMD CRB used.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">static</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">amdcrb_keymap</span><span class="p">[</span><span class="n">MAX_MTX_KEY_COLS</span><span class="p">][</span><span class="n">MAX_MTX_KEY_ROWS</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="p">{</span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="mi">125U</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="mi">127U</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">131U</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="mi">255U</span><span class="p">,</span><span class="w"> </span><span class="mi">16U</span><span class="p">,</span><span class="w"> </span><span class="mi">1U</span><span class="p">,</span><span class="w"> </span><span class="mi">2U</span><span class="p">,</span><span class="w"> </span><span class="mi">17U</span><span class="p">,</span><span class="w"> </span><span class="mi">31U</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">62U</span><span class="p">,</span><span class="w"> </span><span class="mi">60U</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">48U</span><span class="p">,</span><span class="w"> </span><span class="mi">61U</span><span class="p">,</span><span class="w"> </span><span class="mi">114U</span><span class="p">,</span><span class="w"> </span><span class="mi">115U</span><span class="p">,</span><span class="w"> </span><span class="mi">30U</span><span class="p">,</span><span class="w"> </span><span class="mi">4U</span><span class="p">,</span><span class="w"> </span><span class="mi">19U</span><span class="p">,</span><span class="w"> </span><span class="mi">33U</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">47U</span><span class="p">,</span><span class="w"> </span><span class="mi">46U</span><span class="p">,</span><span class="w"> </span><span class="mi">113U</span><span class="p">,</span><span class="w"> </span><span class="mi">112U</span><span class="p">,</span><span class="w"> </span><span class="mi">110U</span><span class="p">,</span><span class="w"> </span><span class="mi">3U</span><span class="p">,</span><span class="w"> </span><span class="mi">18U</span><span class="p">,</span><span class="w"> </span><span class="mi">32U</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">49U</span><span class="p">,</span><span class="w"> </span><span class="mi">50U</span><span class="p">,</span><span class="w"> </span><span class="mi">35U</span><span class="p">,</span><span class="w"> </span><span class="mi">21U</span><span class="p">,</span><span class="w"> </span><span class="mi">6U</span><span class="p">,</span><span class="w"> </span><span class="mi">5U</span><span class="p">,</span><span class="w"> </span><span class="mi">20U</span><span class="p">,</span><span class="w"> </span><span class="mi">34U</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">52U</span><span class="p">,</span><span class="w"> </span><span class="mi">51U</span><span class="p">,</span><span class="w"> </span><span class="mi">36U</span><span class="p">,</span><span class="w"> </span><span class="mi">22U</span><span class="p">,</span><span class="w"> </span><span class="mi">7U</span><span class="p">,</span><span class="w"> </span><span class="mi">8U</span><span class="p">,</span><span class="w"> </span><span class="mi">23U</span><span class="p">,</span><span class="w"> </span><span class="mi">37U</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">54U</span><span class="p">,</span><span class="w"> </span><span class="mi">84U</span><span class="p">,</span><span class="w"> </span><span class="mi">0U</span><span class="p">,</span><span class="w"> </span><span class="mi">122U</span><span class="p">,</span><span class="w"> </span><span class="mi">121U</span><span class="p">,</span><span class="w"> </span><span class="mi">10U</span><span class="p">,</span><span class="w"> </span><span class="mi">25U</span><span class="p">,</span><span class="w"> </span><span class="mi">39U</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">57U</span><span class="p">,</span><span class="w"> </span><span class="mi">44U</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">53U</span><span class="p">,</span><span class="w"> </span><span class="mi">76U</span><span class="p">,</span><span class="w"> </span><span class="mi">118U</span><span class="p">,</span><span class="w"> </span><span class="mi">117U</span><span class="p">,</span><span class="w"> </span><span class="mi">116U</span><span class="p">,</span><span class="w"> </span><span class="mi">9U</span><span class="p">,</span><span class="w"> </span><span class="mi">24U</span><span class="p">,</span><span class="w"> </span><span class="mi">38U</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">133U</span><span class="p">,</span><span class="w"> </span><span class="mi">132U</span><span class="p">,</span><span class="w"> </span><span class="mi">119U</span><span class="p">,</span><span class="w"> </span><span class="mi">120U</span><span class="p">,</span><span class="w"> </span><span class="mi">56U</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="mi">129U</span><span class="p">,</span><span class="w"> </span><span class="mi">79U</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="mi">58U</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="mi">64U</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">,</span><span class="w"> </span><span class="n">KM_RSVD</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">55U</span><span class="p">,</span><span class="w"> </span><span class="mi">83U</span><span class="p">,</span><span class="w"> </span><span class="mi">12U</span><span class="p">,</span><span class="w"> </span><span class="mi">123U</span><span class="p">,</span><span class="w"> </span><span class="mi">11U</span><span class="p">,</span><span class="w"> </span><span class="mi">26U</span><span class="p">,</span><span class="w"> </span><span class="mi">27U</span><span class="p">,</span><span class="w"> </span><span class="mi">40U</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">41U</span><span class="p">,</span><span class="w"> </span><span class="mi">43U</span><span class="p">,</span><span class="w"> </span><span class="mi">126U</span><span class="p">,</span><span class="w"> </span><span class="mi">90U</span><span class="p">,</span><span class="w"> </span><span class="mi">13U</span><span class="p">,</span><span class="w"> </span><span class="mi">15U</span><span class="p">,</span><span class="w"> </span><span class="mi">28U</span><span class="p">,</span><span class="w"> </span><span class="mi">29U</span><span class="p">},</span>
+<span class="w">   </span><span class="p">{</span><span class="mi">81U</span><span class="p">,</span><span class="w"> </span><span class="mi">89U</span><span class="p">,</span><span class="w"> </span><span class="mi">14U</span><span class="p">,</span><span class="w"> </span><span class="mi">124U</span><span class="p">,</span><span class="w"> </span><span class="mi">76U</span><span class="p">,</span><span class="w"> </span><span class="mi">80U</span><span class="p">,</span><span class="w"> </span><span class="mi">85U</span><span class="p">,</span><span class="w"> </span><span class="mi">86U</span><span class="p">},</span>
+<span class="p">};</span>
+</pre></div>
+</div>
+<p>In some AMD projects. Hardware didn’t connect the kso to chip’s kso(kso can’t use kscan state machine to drive).
+So must set CONFIG_GPIO_KSO_DRIVE=y and add gpio config in device tree to use gpio drive to replace the state machine.</p>
+<div class="highlight-makefile notranslate"><div class="highlight"><pre><span></span><span class="c">#EC KEYBOARD AND PS2 DEVICE</span>
+<span class="c">#---------------------</span>
+<span class="nv">CONFIG_KSCAN</span><span class="o">=</span>y
+<span class="nv">CONFIG_KSCAN_EC</span><span class="o">=</span>y
+<span class="nv">CONFIG_EC_AMDCRB_KEYBOARD</span><span class="o">=</span>y
+<span class="nv">CONFIG_GPIO_KSO_DRIVE</span><span class="o">=</span>y
+<span class="nv">CONFIG_PS2</span><span class="o">=</span>n
+<span class="nv">CONFIG_PS2_KEYBOARD</span><span class="o">=</span>n
+<span class="nv">CONFIG_PS2_MOUSE</span><span class="o">=</span>n
+</pre></div>
+</div>
+<div class="highlight-dts notranslate"><div class="highlight"><pre><span></span><span class="cm">/* SMSC_KSO_0 */</span>
+<span class="o">&amp;</span><span class="na">kso00_gpio040</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">040</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_1 */</span>
+<span class="o">&amp;</span><span class="na">kso13_gpio126</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0126</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_2 */</span>
+<span class="o">&amp;</span><span class="na">led3_gpio035</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">035</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_3 */</span>
+<span class="o">&amp;</span><span class="na">ps2_dat0a_gpio115</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0115</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_4 */</span>
+<span class="o">&amp;</span><span class="na">kso04_gpio107</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0107</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_5 */</span>
+<span class="o">&amp;</span><span class="na">kso05_gpio112</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0112</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_6 */</span>
+<span class="o">&amp;</span><span class="na">kso06_gpio113</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0113</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_7 */</span>
+<span class="o">&amp;</span><span class="na">kso07_gpio120</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0120</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_8 */</span>
+<span class="o">&amp;</span><span class="na">ps2_clk0a_gpio114</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0114</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_9 */</span>
+<span class="o">&amp;</span><span class="na">slp_s0_n_gpio064</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">064</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_10 */</span>
+<span class="o">&amp;</span><span class="na">kso14_gpio152</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0152</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_11 */</span>
+<span class="o">&amp;</span><span class="na">ict10_gpio015</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">015</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_12 */</span>
+<span class="o">&amp;</span><span class="na">prochot_in_n_alt_gpio222</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0222</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_13 */</span>
+<span class="o">&amp;</span><span class="na">kso17_gpio140</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0140</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_14 */</span>
+<span class="o">&amp;</span><span class="na">kso16_gpio132</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0132</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/* SMSC_KSO_15 */</span>
+<span class="o">&amp;</span><span class="na">kso15_gpio151</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="n">pinmux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="na">MCHP_XEC_PINMUX</span><span class="p">(</span><span class="mi">0151</span><span class="p">,</span><span class="w"> </span><span class="na">MCHP_GPIO</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="o">&amp;</span><span class="na">kscan0</span><span class="w"> </span><span class="p">{</span>
+<span class="w">   </span><span class="kr">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;okay&quot;</span><span class="p">;</span>
+
+<span class="w">   </span><span class="n">pinctrl-0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="o">&amp;</span><span class="na">ksi0_gpio017</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">ksi1_gpio020</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">ksi2_gpio021</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">ksi3_gpio026</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">ksi4_gpio027</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">ksi5_gpio030</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">ksi6_gpio031</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">ksi7_gpio032</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">kso00_gpio040</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">kso13_gpio126</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">led3_gpio035</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">ps2_dat0a_gpio115</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">kso04_gpio107</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">kso05_gpio112</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">kso06_gpio113</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">kso07_gpio120</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">ps2_clk0a_gpio114</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">slp_s0_n_gpio064</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">kso14_gpio152</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">ict10_gpio015</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">prochot_in_n_alt_gpio222</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">kso17_gpio140</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">kso16_gpio132</span>
+<span class="w">            </span><span class="o">&amp;</span><span class="na">kso15_gpio151</span><span class="w"> </span><span class="o">&gt;</span><span class="p">;</span>
+<span class="w">   </span><span class="n">pinctrl-names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;default&quot;</span><span class="p">;</span>
+<span class="p">};</span>
+</pre></div>
+</div>
+<p>Before use kbc module. Must set kbc base address and enable kbc module firstly.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cp">#define ESPI_XEC_KBC_BAR_ADDRESS    0x00600000</span>
+<span class="w">   </span><span class="n">kbc_hw</span><span class="o">-&gt;</span><span class="n">KBC_CTRL</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">MCHP_KBC_CTRL_AUXH</span><span class="p">;</span>
+<span class="w">   </span><span class="n">kbc_hw</span><span class="o">-&gt;</span><span class="n">KBC_CTRL</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">MCHP_KBC_CTRL_OBFEN</span><span class="p">;</span>
+<span class="w">   </span><span class="cm">/* This is the activate register, but the HAL has a funny name */</span>
+<span class="w">   </span><span class="n">kbc_hw</span><span class="o">-&gt;</span><span class="n">KBC_PORT92_EN</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MCHP_KBC_PORT92_EN</span><span class="p">;</span>
+<span class="w">   </span><span class="n">regs</span><span class="o">-&gt;</span><span class="n">IOHBAR</span><span class="p">[</span><span class="n">IOB_KBC</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ESPI_XEC_KBC_BAR_ADDRESS</span><span class="w"> </span><span class="o">|</span>
+<span class="w">               </span><span class="n">MCHP_ESPI_IO_BAR_HOST_VALID</span><span class="p">;</span>
+</pre></div>
+</div>
+<p>Make sure 8042KBC and port 0x60/0x64 is active.
+The host will send configuration command to 8042KBC.
+Add scan code can be sent to host. You can check if the upstream/downstream is available in KBC thread. Below is KBC 0x64 commands.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cm">/* port 0x64 keyboard controller commands.</span>
+<span class="cm">* Note : This commands are processed by the emulated keyboard controller</span>
+<span class="cm">*/</span>
+<span class="cp">#define KBC_8042_READ_CMD_BYTE          (0x20U)</span>
+<span class="cm">/* expect a byte on port 0x60 */</span>
+<span class="cp">#define KBC_8042_WRITE_CMD_BYTE         (0x60U)</span>
+<span class="cp">#define KBC_8042_TEST_PASSWORD          (0xa4U)</span>
+<span class="cp">#define KBC_8042_DIS_MOUSE              (0xa7U)</span>
+<span class="cp">#define KBC_8042_ENA_MOUSE              (0xa8U)</span>
+<span class="cp">#define KBC_8042_TEST_MOUSE             (0xa9U)</span>
+<span class="cp">#define KBC_8042_RESET_SELF_TEST        (0xaaU)</span>
+<span class="cp">#define KBC_8042_TEST_KB_PORT           (0xabU)</span>
+<span class="cp">#define KBC_8042_DIAGNOSTIC_DUMP        (0xacU)</span>
+<span class="cp">#define KBC_8042_DIS_KB                 (0xadU)</span>
+<span class="cp">#define KBC_8042_ENA_KB                 (0xaeU)</span>
+<span class="cp">#define KBC_8042_READ_INPUT_PORT        (0xe0U)</span>
+<span class="cp">#define KBC_8042_INS_HOTKEY_EVENT       (0xc3U)</span>
+<span class="cp">#define KBC_8042_READ_OUTPUT_PORT       (0xd0U)</span>
+<span class="cp">#define KBC_8042_WRITE_OUTPUT_PORT      (0xd1U)</span>
+<span class="cp">#define KBC_8042_WRITE_KBD_OUTPUT_REG   (0xd2U)</span>
+<span class="cm">/* expect a byte on port 0x60 */</span>
+<span class="cp">#define KBC_8042_ECHO_MOUSE             (0xd3U)</span>
+<span class="cm">/* expect a byte on port 0x60 */</span>
+<span class="cp">#define KBC_8042_SEND_TO_MOUSE          (0xd4U)</span>
+<span class="cm">/* CPU reset through ESPI VW*/</span>
+<span class="cp">#define KBC_8042_PULSE_OUTPUT           (0xfeU)</span>
+</pre></div>
+</div>
+<p>Some command should send KBC_8042_WRITE_CMD_BYTE(0x60) to port 0x64 firstly. Then send the following command through port 0x60.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cm">/* port 0x60 keyboard commands */</span>
+<span class="cp">#define KBC_8042_ECHO_KEYBOARD          (0xeeU)</span>
+<span class="cp">#define KBC_8042_SET_LEDS               (0xedU)</span>
+<span class="cp">#define KBC_8042_SET_GET_SCANCODE       (0xf0U)</span>
+<span class="cp">#define KBC_8042_READ_ID                (0xf2U)</span>
+<span class="cp">#define KBC_8042_SET_TYPEMATIC_RATE     (0xf3U)</span>
+<span class="cp">#define KBC_8042_EN_KEYBOARD            (0xf4U)</span>
+<span class="cp">#define KBC_8042_DEFAULT_DIS            (0xf5U)</span>
+<span class="cp">#define KBC_8042_SET_DEFAULT            (0xf6U)</span>
+<span class="cp">#define KBC_8042_RESEND                 (0xfeU)</span>
+<span class="cp">#define KBC_8042_RESET                  (0xffU)</span>
+</pre></div>
+</div>
+<p>Flags for the “command byte” which is located in address 0x20 in ancient KBCs.
+In the EC case we use a simmple variable for book-keeping.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cp">#define KBC_8042_EN_KBD_IRQ             (1 &lt;&lt; 0)</span>
+<span class="cp">#define KBC_8042_EN_MOUSE_IRQ           (1 &lt;&lt; 1)</span>
+<span class="cp">#define KBC_8042_HOST_SYS_FLAG          (1 &lt;&lt; 2)</span>
+<span class="cp">#define KBC_8042_KBD_DIS                (1 &lt;&lt; 4)</span>
+<span class="cp">#define KBC_8042_MOUSE_DIS              (1 &lt;&lt; 5)</span>
+<span class="cp">#define KBC_8042_TRANSLATE              (1 &lt;&lt; 6)</span>
+</pre></div>
+</div>
+<p>Below is the value KBC will return to host.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="cp">#define KBC_8042_ACK                    (0xfaU)</span>
+<span class="cp">#define KBC_8042_NACK                   (0xfeU)</span>
+<span class="cp">#define KBC_8042_BAT                    (0xaaU)</span>
+<span class="cp">#define KBC_8042_MOUSE_ID               (0U)</span>
+</pre></div>
+</div>
+<p>Keyboard needs to support modern standby wakeup.
+It will be triggered when key has been pressed.
+EC will pull sci pin and send one sci code.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="w">                  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">g_ui8MondernStandbySupport</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">                        </span><span class="n">app_pseq_systemState</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">SYSTEM_S3_STATE</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="cp">#ifdef CONFIG_SLEEP</span>
+<span class="w">                        </span><span class="n">board_slp_wake_up_from_kb</span><span class="p">();</span>
+<span class="cp">#endif</span>
+<span class="w">                  </span><span class="p">}</span>
+</pre></div>
+</div>
+</section>
+<section id="feature-firmware-domain-interactions">
+<h2>Feature Firmware Domain Interactions<a class="headerlink" href="#feature-firmware-domain-interactions" title="Permalink to this heading"></a></h2>
+<p>SBIOS to EC to exchange command and data. It commonly uses ESPI message and port 0x64/0x60.</p>
+</section>
+<section id="firmware-interface">
+<h2>Firmware Interface<a class="headerlink" href="#firmware-interface" title="Permalink to this heading"></a></h2>
+<p>SBIOS to EC 8042KBC interface.</p>
+</section>
+<section id="feature-risk">
+<h2>Feature Risk<a class="headerlink" href="#feature-risk" title="Permalink to this heading"></a></h2>
+<p>High</p>
+</section>
+<section id="feature-verification-environment">
+<h2>Feature Verification Environment<a class="headerlink" href="#feature-verification-environment" title="Permalink to this heading"></a></h2>
+<p>AMD CRB with matrix keyboard</p>
+</section>
+<section id="feature-verification-test-plan-details">
+<h2>Feature Verification Test Plan details<a class="headerlink" href="#feature-verification-test-plan-details" title="Permalink to this heading"></a></h2>
+<p><a class="reference external" href="http://atm/atm/#/TestCases/2685551">http://atm/atm/#/TestCases/2685551</a></p>
+</section>
+<section id="feature-verification-unit-test-plan">
+<h2>Feature Verification Unit Test Plan<a class="headerlink" href="#feature-verification-unit-test-plan" title="Permalink to this heading"></a></h2>
+<figure class="align-default" id="kbc-test">
+<a class="reference internal image-reference" href="../../_images/TEST4.PNG"><img alt="../../_images/TEST4.PNG" src="../../_images/TEST4.PNG" style="width: 600px;" /></a>
+</figure>
+</section>
+<section id="dependencies">
+<h2>Dependencies<a class="headerlink" href="#dependencies" title="Permalink to this heading"></a></h2>
+<p>Matrix keyboard.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, Advanced Micro Devices, Inc. All rights reserved..</p>
+  </div>
+
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

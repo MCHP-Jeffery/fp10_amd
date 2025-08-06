@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AC/DC Switch &mdash; AMD Zephyr EC Documentation</title>
+      <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+      <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+        <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/sphinx_highlight.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="AC Device" href="../charger/charger.html" />
+    <link rel="prev" title="Board ID" href="../boardid/boardid.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            AMD Zephyr EC
+              <img src="../../_static/AMD_Logo.svg" class="logo" alt="Logo"/>
+          </a>
+              <div class="version">
+                0.01
+              </div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../introduction/index.html">Document Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/index.html">Developing with AMD Zephyr</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../codingrule/index.html">Coding Style</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../howtodoc/index.html">How to Write AMD Zephyr EC Specification</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../index.html">Features</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../index.html#overview">Overview</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../boardid/boardid.html">Board ID</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">AC/DC Switch</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#definitions">Definitions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-execution-flow">Feature Execution Flow</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-implementation-details">Feature Implementation Details</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#firmware-domain-interactions">Firmware Domain Interactions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#firmware-interface">Firmware Interface</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-environment">Feature Verification Environment</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-test-plan-details">Feature Verification Test Plan details</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-unit-test-plan">Feature Verification Unit Test Plan</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#dependencies">Dependencies</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../charger/charger.html">AC Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../apml/apml.html">Advanced Platform Management Link (APML)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../battery/battery.html">Battery Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../button/button.html">Button</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../chargecurve/chargecurve.html">Battery device and charging curve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ecdebug/ecdebug.html">EC Debug</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../espidebug/espidebug.html">eSPI Diags Test Interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../init/init.html">EC Init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kbc/kbc.html">KBC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../lid/lid.html">Lid Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../pd/pd.html">Power Delivery over Type-c</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../powersequence/powersequence.html">Motherboard power sequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../stt/stt.html">Skin temperature tracking</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../syspwr/syspwr.html">System Power</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../spi/spi.html">SPI</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ucsi/ucsi.html">USCI Device support</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../wirelessmgm/wirelessmgm.html">Wireless Manageability</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">AMD Zephyr EC</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Features</a></li>
+      <li class="breadcrumb-item active">AC/DC Switch</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="ac-dc-switch">
+<span id="acdcswitch"></span><h1>AC/DC Switch<a class="headerlink" href="#ac-dc-switch" title="Permalink to this heading"></a></h1>
+<p>User can use AC/DC switch to simulate a battery plug in. It is useful when users only plug in AC but want to validate some battery related feature.</p>
+<section id="definitions">
+<h2>Definitions<a class="headerlink" href="#definitions" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>X86 - Main processors executing the x86 Instruction Set Architecture</p></li>
+<li><p>EC- Embedded Controller</p></li>
+<li><p>SBIOS - System Basic Input Output System</p></li>
+<li><p>ACPI - Advanced Configuration and Power Management Interface</p></li>
+</ul>
+</section>
+<section id="feature-execution-flow">
+<h2>Feature Execution Flow<a class="headerlink" href="#feature-execution-flow" title="Permalink to this heading"></a></h2>
+<p>BIOS can send the AC/DC switch config to EC through ECRAM, and EC will report fake AC/DC status to BIOS.</p>
+<figure class="align-default" id="acdcswitch-schematic">
+<a class="reference internal image-reference" href="../../_images/schematic.PNG"><img alt="../../_images/schematic.PNG" src="../../_images/schematic.PNG" style="width: 400px;" /></a>
+</figure>
+<p>AC/DC Switch Schematic</p>
+<p>User can enable the feature in Device Manager -&gt; AMD PBS -&gt; EC/PD Configurations</p>
+<figure class="align-default" id="acdcswitch-option">
+<a class="reference internal image-reference" href="../../_images/option.png"><img alt="../../_images/option.png" src="../../_images/option.png" style="width: 300px;" /></a>
+</figure>
+<p>BIOS Option</p>
+</section>
+<section id="feature-implementation-details">
+<h2>Feature Implementation Details<a class="headerlink" href="#feature-implementation-details" title="Permalink to this heading"></a></h2>
+<p>If AC DC Switch is enabled by CMOS, then report battery always exist to OS.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="n">g_ui8Virtual_ACDC_STATUS</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">ACPI_BATTERY_CONNECTED</span><span class="p">;</span>
+
+<span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="n">g_bACDC_DCMode</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">g_bACDC_ACMode</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * DC mode --&gt; AC Mode</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">if</span><span class="p">(</span><span class="n">g_ui8DC_Time_cnt</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">g_ui8DC_Time_cnt</span><span class="w"> </span><span class="o">--</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="p">(</span><span class="n">g_ui8DC_Time_cnt</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">slpAllowed</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="n">g_bACDC_DCMode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">        </span><span class="n">g_bACDC_ACMode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">        </span><span class="n">g_bACDC_ACEvent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">                    </span><span class="cm">/* switch to AC mode */</span>
+<span class="w">        </span><span class="n">g_ui8AC_Time_cnt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AC_Time</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">g_ui8DC_Time_cnt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DC_Time</span><span class="p">;</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="p">((</span><span class="n">g_bACDC_ACMode</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">g_bACDC_DCMode</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * AC mode --&gt; DC mode</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">if</span><span class="p">(</span><span class="n">g_ui8AC_Time_cnt</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">g_ui8AC_Time_cnt</span><span class="o">--</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="p">(</span><span class="n">g_ui8AC_Time_cnt</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">slpAllowed</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="n">g_bACDC_DCMode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">        </span><span class="n">g_bACDC_ACMode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">        </span><span class="n">g_bACDC_DCEvent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">                    </span><span class="c1">// switch to DC mode</span>
+<span class="w">        </span><span class="n">g_ui8DC_Time_cnt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DC_Time</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">g_ui8AC_Time_cnt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AC_Time</span><span class="p">;</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>Both AC supply and battery are plugged in.
+AC time and DC time are not zero.
+Battery capacity &gt; 10%. The switch will be between AC power and actual Battery.
+If battery capacity &lt; 10%, EC will stop the switch, stay in AC mode, wait battery capacity over 20%, and start the switch again.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">if</span><span class="p">(</span><span class="n">DC_Time</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">AC_Time</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">ui32BatteryStatus</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">APP_SMTBTY_CONNECTED</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">g_LoadfakeBatteryData</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">       </span><span class="cm">/* use actual battery data */</span>
+<span class="w">    </span><span class="k">if</span><span class="p">(</span><span class="n">ui16BatteryPercentage</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">g_ui8Virtual_ACDC_STATUS</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">ACPI_AC_CONNECTED</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">slpAllowed</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="p">(</span><span class="n">ui16BatteryPercentage</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">20</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">g_bACDC_ACMode</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">g_bACDC_ACEvent</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="n">g_ui8Virtual_ACDC_STATUS</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">ACPI_AC_CONNECTED</span><span class="p">;</span>
+<span class="w">            </span><span class="n">gpio_write_pin</span><span class="p">(</span><span class="n">CHG_ACOK</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span><span class="w">       </span><span class="cm">/* Set AC_DC_SW to AC power */</span>
+<span class="w">            </span><span class="n">ACPI_NotifyHost</span><span class="p">(</span><span class="n">ACPI_SCI_AC</span><span class="p">);</span>
+<span class="w">            </span><span class="n">g_bACDC_ACEvent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">g_bACDC_DCMode</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">g_bACDC_DCEvent</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="n">g_ui8Virtual_ACDC_STATUS</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">ACPI_BATTERY_CONNECTED</span><span class="p">;</span>
+<span class="w">            </span><span class="n">g_ui8Virtual_ACDC_STATUS</span><span class="w"> </span><span class="o">&amp;=</span><span class="w"> </span><span class="o">~</span><span class="n">ACPI_AC_CONNECTED</span><span class="p">;</span>
+<span class="w">            </span><span class="n">gpio_write_pin</span><span class="p">(</span><span class="n">CHG_ACOK</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">       </span><span class="cm">/* Set AC_DC_SW to DC Power */</span>
+<span class="w">            </span><span class="n">ACPI_NotifyHost</span><span class="p">(</span><span class="n">ACPI_SCI_BATTERY</span><span class="p">);</span>
+<span class="w">            </span><span class="n">g_bACDC_DCEvent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>Only AC power supply exists. AC time and DC time are not zero. The switch will be between AC power and faked battery, and all use AC power.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="p">(</span><span class="n">DC_Time</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">AC_Time</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="p">(</span><span class="n">ui32BatteryStatus</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">APP_SMTBTY_CONNECTED</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">g_LoadfakeBatteryData</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">             </span><span class="cm">/* Load fake battery data */</span>
+<span class="w">    </span><span class="k">if</span><span class="p">(</span><span class="n">g_bACDC_ACMode</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">g_bACDC_ACEvent</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">g_ui8Virtual_ACDC_STATUS</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">ACPI_AC_CONNECTED</span><span class="p">;</span>
+<span class="w">        </span><span class="n">gpio_write_pin</span><span class="p">(</span><span class="n">CHG_ACOK</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span><span class="w">            </span><span class="cm">/* Set AC_DC_SW to AC power */</span>
+<span class="w">        </span><span class="n">ACPI_NotifyHost</span><span class="p">(</span><span class="n">ACPI_SCI_AC</span><span class="p">);</span>
+<span class="w">        </span><span class="n">g_bACDC_ACEvent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="p">(</span><span class="n">g_bACDC_DCMode</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">g_bACDC_DCEvent</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">g_ui8Virtual_ACDC_STATUS</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">ACPI_BATTERY_CONNECTED</span><span class="p">;</span>
+<span class="w">        </span><span class="n">g_ui8Virtual_ACDC_STATUS</span><span class="w"> </span><span class="o">&amp;=</span><span class="w"> </span><span class="o">~</span><span class="n">ACPI_AC_CONNECTED</span><span class="p">;</span>
+<span class="w">        </span><span class="n">gpio_write_pin</span><span class="p">(</span><span class="n">CHG_ACOK</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">            </span><span class="cm">/* Set AC_DC_SW to DC Power */</span>
+<span class="w">        </span><span class="n">ACPI_NotifyHost</span><span class="p">(</span><span class="n">ACPI_SCI_BATTERY</span><span class="p">);</span>
+<span class="w">        </span><span class="n">g_bACDC_DCEvent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>If AC time is set to zero, DC time is not zero; or DC set to MAX=255, EC always report DC mode with AC power.
+If AC and Battery all exist, EC report actual battery information;
+if only AC exists, EC report a faked battery, with 100% capacity.</p>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">AC_Time</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">DC_Time</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">g_ui8Virtual_ACDC_STATUS</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">ACPI_BATTERY_CONNECTED</span><span class="p">;</span>
+<span class="w">    </span><span class="n">g_ui8Virtual_ACDC_STATUS</span><span class="w"> </span><span class="o">&amp;=</span><span class="w"> </span><span class="o">~</span><span class="n">ACPI_AC_CONNECTED</span><span class="p">;</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="n">ui32BatteryStatus</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">APP_SMTBTY_CONNECTED</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">g_LoadfakeBatteryData</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">g_LoadfakeBatteryData</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">gpio_write_pin</span><span class="p">(</span><span class="n">CHG_ACOK</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">            </span><span class="cm">/* Set AC_DC_SW to DC Power although there&#39;s no DC exists */</span>
+<span class="w">                                            </span><span class="cm">/* On Gardenia/Jadeite, it was set to AC as we cannot simulate DC mode from HW layer */</span>
+<span class="w">    </span><span class="n">g_bACDC_DCEvent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="n">g_bACDC_ACEvent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</section>
+<section id="firmware-domain-interactions">
+<h2>Firmware Domain Interactions<a class="headerlink" href="#firmware-domain-interactions" title="Permalink to this heading"></a></h2>
+<figure class="align-default" id="acdcswitch-acpi-table">
+<a class="reference internal image-reference" href="../../_images/ACPI.PNG"><img alt="../../_images/ACPI.PNG" src="../../_images/ACPI.PNG" style="width: 600px;" /></a>
+</figure>
+<p>ACPI Table</p>
+</section>
+<section id="firmware-interface">
+<h2>Firmware Interface<a class="headerlink" href="#firmware-interface" title="Permalink to this heading"></a></h2>
+<p>EC to SBIOS interface for AC/DC Switch.</p>
+</section>
+<section id="feature-verification-environment">
+<h2>Feature Verification Environment<a class="headerlink" href="#feature-verification-environment" title="Permalink to this heading"></a></h2>
+<p>AMD CRB board</p>
+</section>
+<section id="feature-verification-test-plan-details">
+<h2>Feature Verification Test Plan details<a class="headerlink" href="#feature-verification-test-plan-details" title="Permalink to this heading"></a></h2>
+<p><a class="reference external" href="http://atm/atm/#/TestCases/2768660">http://atm/atm/#/TestCases/2768660</a></p>
+</section>
+<section id="feature-verification-unit-test-plan">
+<h2>Feature Verification Unit Test Plan<a class="headerlink" href="#feature-verification-unit-test-plan" title="Permalink to this heading"></a></h2>
+<figure class="align-default" id="acdcswitch-test">
+<a class="reference internal image-reference" href="../../_images/TEST.PNG"><img alt="../../_images/TEST.PNG" src="../../_images/TEST.PNG" style="width: 600px;" /></a>
+</figure>
+</section>
+<section id="dependencies">
+<h2>Dependencies<a class="headerlink" href="#dependencies" title="Permalink to this heading"></a></h2>
+<p>Need to plug in AC adapter. It’s better not to plug in real battery when use AC/DC switch because
+it’s mainly designed for internal user who don’t own one real battery.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, Advanced Micro Devices, Inc. All rights reserved..</p>
+  </div>
+
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

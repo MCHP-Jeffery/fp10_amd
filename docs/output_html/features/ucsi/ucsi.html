@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>USCI Device support &mdash; AMD Zephyr EC Documentation</title>
+      <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+      <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+        <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/sphinx_highlight.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="Wireless Manageability" href="../wirelessmgm/wirelessmgm.html" />
+    <link rel="prev" title="SPI" href="../spi/spi.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            AMD Zephyr EC
+              <img src="../../_static/AMD_Logo.svg" class="logo" alt="Logo"/>
+          </a>
+              <div class="version">
+                0.01
+              </div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../introduction/index.html">Document Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/index.html">Developing with AMD Zephyr</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../codingrule/index.html">Coding Style</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../howtodoc/index.html">How to Write AMD Zephyr EC Specification</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../index.html">Features</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../index.html#overview">Overview</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../boardid/boardid.html">Board ID</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../acdcswitch/acdcswitch.html">AC/DC Switch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../charger/charger.html">AC Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../apml/apml.html">Advanced Platform Management Link (APML)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../battery/battery.html">Battery Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../button/button.html">Button</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../chargecurve/chargecurve.html">Battery device and charging curve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ecdebug/ecdebug.html">EC Debug</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../espidebug/espidebug.html">eSPI Diags Test Interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../init/init.html">EC Init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kbc/kbc.html">KBC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../lid/lid.html">Lid Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../pd/pd.html">Power Delivery over Type-c</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../powersequence/powersequence.html">Motherboard power sequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../stt/stt.html">Skin temperature tracking</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../syspwr/syspwr.html">System Power</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../spi/spi.html">SPI</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">USCI Device support</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#definitions">Definitions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#document-reference">Document Reference</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#introduction">Introduction</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-description">Feature Description</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#firmware-requirements-document-reference">Firmware Requirements Document Reference</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-execution-flow">Feature Execution Flow</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-implementation-details">Feature Implementation Details</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-firmware-domain-interactions">Feature Firmware Domain Interactions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#firmware-dependency">Firmware Dependency</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-environment">Feature Verification Environment</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-test-plan-details">Feature Verification Test Plan details</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-test-plan-types">Feature Test Plan Types</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-unit-test-plan">Feature Verification Unit Test Plan</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-dependencies">Feature Verification Dependencies</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../wirelessmgm/wirelessmgm.html">Wireless Manageability</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">AMD Zephyr EC</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Features</a></li>
+      <li class="breadcrumb-item active">USCI Device support</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="usci-device-support">
+<span id="ucsi"></span><h1>USCI Device support<a class="headerlink" href="#usci-device-support" title="Permalink to this heading"></a></h1>
+<p>This document describes the firmware architecture EC to support UCSI driver.
+UCSI is one Microsoft drvier and we can find in the the device manager if UCSI support is enabled.
+This driver allows OS to access PD controller to understand more information about what happens in type-c port.
+For example, if there is device attached, what is the type of the device and what is the capability of the device.
+Then OS may react based on the event happens in type-c port for example, trigger data role swap or power role swap.</p>
+<p>To matter this requirement, OS defines the communication protocol between Host and EC and to deliver the command/response for UCSI message.
+It needs EC to implement corresponding code as bridge between OS/Bios and PD controller.</p>
+<p>The USB Type-C Connector System Software Interface describes the registers and data structures used to interface with the USB Type-C connector on the system.
+The system software component is referred to as the OS policy Manager (OPM) in this features.</p>
+<p>The combination of hardware and firmware and any vendor-provided OS software that provides the interfrace to all the USB Type-C connectors on the platofmr is referreed to as the platform policy manager (PPM) in this feature.
+In addition, there may be individual policy manager for each USB Type-C connector on the platform.
+The individual policy manager are referred to as Local Policy Manager (LPM) in this feature.</p>
+<section id="definitions">
+<h2>Definitions<a class="headerlink" href="#definitions" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>x86 - Main processors executing the x86 Instruction Set Architecture</p></li>
+<li><p>PMFW - System Management firmware responsible for Power Management</p></li>
+<li><p>PMFW - System Management Unit processor that executes PMFW</p></li>
+<li><p>PSP - Platform Security Processor</p></li>
+<li><p>PSP FW - Security firmware executed by the PSP</p></li>
+<li><p>FCH - Fusion Controller Hub</p></li>
+<li><p>SOC - System On Chip</p></li>
+<li><p>DF - Data Fabric</p></li>
+<li><p>CCX - Core complex</p></li>
+<li><p>AGESA - AMD Generic Encapsulated Software Architecture is AMD reference code resistible for initializing the AMD SOC</p></li>
+<li><p>DXIO - Interconnect firmware responsible for initializing interconnect links (e.g PCIe)</p></li>
+<li><p>MP2 - Microprocessor that executes the sensor firmware</p></li>
+<li><p>MP2 FW - This is the firmware executed on the MP2 to program the sensor fusion controller</p></li>
+<li><p>ABL - AGESA BootLoader - AGESA SOC initialization code executed by the PSP</p></li>
+<li><p>UMC - Unified Memory Controller responsible for routing data to and from the system memory</p></li>
+<li><p>DDR - Double Data Rate channel to access the system memory</p></li>
+<li><p>DDR Phy - responsible for controlling the signaling on the DDR channel</p></li>
+<li><p>MEM - AGESA firmware responsible for programming the UMC and DDR Phy</p></li>
+<li><p>PMU - Phy Microcontroller Unit - responsible for training the DDR channel</p></li>
+<li><p>Connector - A USB Type-C connector that is attached to the platform</p></li>
+<li><p>LPM - Local Policy Manager. Hardware/Firmware that manages an individual USB Type-C connector.</p></li>
+<li><p>OPM - OS Policy Manager. Operating Software that interfaces with the PPM</p></li>
+<li><p>PPM - Platform Policy Manager. Hardware/Firmware that manages all the USB Type-C connectors on the platform.</p></li>
+</ul>
+</section>
+<section id="document-reference">
+<h2>Document Reference<a class="headerlink" href="#document-reference" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>Add any references that will help to understand the content of this document:</p></li>
+<li><p>USB Type-C Connector System Software Interface [UCSI] V2.1</p></li>
+<li><p>Bios Implementation of UCSI V0.1</p></li>
+</ul>
+</section>
+<section id="introduction">
+<h2>Introduction<a class="headerlink" href="#introduction" title="Permalink to this heading"></a></h2>
+<p>This document describes the firmware architecture EC to support UCSI driver.
+UCSI is one Microsoft drvier and we can find in the the device manager if UCSI support is enabled.
+This driver allows OS to access PD controller to understand more information about what happens in type-c port.
+For example, if there is device attached, what is the type of the device and what is the capability of the device.
+Then OS may react based on the event happens in type-c port for example, trigger data role swap or power role swap.</p>
+<p>To matter this requirement, OS defines the communication protocol between Host and EC and to deliver the command/response for UCSI message.
+It needs EC to implement corresponding code as bridge between OS/Bios and PD controller.</p>
+<p>The USB Type-C Connector System Software Interface describes the registers and data structures used to interface with the USB Type-C connector on the system.
+The system software component is referred to as the OS policy Manager (OPM) in this features.</p>
+<p>The combination of hardware and firmware and any vendor-provided OS software that provides the interfrace to all the USB Type-C connectors on the platofmr is referreed to as the platform policy manager (PPM) in this feature.
+In addition, there may be individual policy manager for each USB Type-C connector on the platform.
+The individual policy manager are referred to as Local Policy Manager (LPM) in this feature.</p>
+</section>
+<section id="feature-description">
+<h2>Feature Description<a class="headerlink" href="#feature-description" title="Permalink to this heading"></a></h2>
+<p>This feature describes the Embedded Controller (EC) implementation for the UCSI feature to cover the PPM part.
+OS will act as OPM and PD controller will act as LPM.</p>
+</section>
+<section id="firmware-requirements-document-reference">
+<h2>Firmware Requirements Document Reference<a class="headerlink" href="#firmware-requirements-document-reference" title="Permalink to this heading"></a></h2>
+<p><a class="reference external" href="https://confluence.amd.com/pages/viewpage.action?pageId=59819525">https://confluence.amd.com/pages/viewpage.action?pageId=59819525</a></p>
+</section>
+<section id="feature-execution-flow">
+<h2>Feature Execution Flow<a class="headerlink" href="#feature-execution-flow" title="Permalink to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p>Logical blocks on a Type-C Host:</p></li>
+</ol>
+<blockquote>
+<div><figure class="align-default" id="logical-block">
+<a class="reference internal image-reference" href="../../_images/logical_block.png"><img alt="../../_images/logical_block.png" src="../../_images/logical_block.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<p>Above diagram shows the OPM/PPM/LPM role definition. And EC should cover the PPM as bridge between OPM and LPM.</p>
+<p>2.      Details blocks on a Type-C Host:
+Below diagram shows the detail information about UCSI structures.
+OPM is OS and it will run the application and the UCSI driver itself.
+PPM is EC and it will delivery or decode the UCSI message protocol from OS and translate the the protocol which can be understood by LPM (PD controller).
+As different PD controller may have different EC to PD protocol, EC should act as the middle translation layer between OS and PD.
+When PD response for the command, EC also needs to change the PD protocol to the regular UCSI response protocol to host.
+LPM is PD controller and it is the real machine to control the type-c port and the source of all UCSI related messages.</p>
+<blockquote>
+<div><figure class="align-default" id="details-blocks">
+<a class="reference internal image-reference" href="../../_images/details_blocks.png"><img alt="../../_images/details_blocks.png" src="../../_images/details_blocks.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<ol class="arabic simple" start="3">
+<li><p>Windows UCSI architecture:</p></li>
+</ol>
+<blockquote>
+<div><figure class="align-default" id="windows-ucsi-arch">
+<a class="reference internal image-reference" href="../../_images/windows_ucsi_arch.png"><img alt="../../_images/windows_ucsi_arch.png" src="../../_images/windows_ucsi_arch.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<p>This diagram shows how windows OS operate UCSI driver.
+It support inbox UCSI driver and customized UcmCx client driver.
+If we choose to use UCSI inbox driver, EC needs to follow the same UCSI generic procotol.
+If we use UcmCx driver which may provide by PD vendors or third part suppilers, we can support custimzed proctol based on the driver.
+In AMD CRB we are using the inbox driver.</p>
+<blockquote>
+<div><figure class="align-default" id="ucsi-flow">
+<a class="reference internal image-reference" href="../../_images/ucsi_flow.png"><img alt="../../_images/ucsi_flow.png" src="../../_images/ucsi_flow.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<p>Need to write a driver for the connector if your USB Type-C system does not implement PD state machine or it implements state machine
+but does not support UCSI over non-ACPI transport.</p>
+<ol class="arabic simple" start="4">
+<li><p>UCSI Hardware architecture:</p></li>
+</ol>
+<blockquote>
+<div><figure class="align-default" id="ucsi-hw">
+<a class="reference internal image-reference" href="../../_images/ucsi_hw.png"><img alt="../../_images/ucsi_hw.png" src="../../_images/ucsi_hw.png" style="width: 600px;" /></a>
+</figure>
+<ul>
+<li><p>PD controller task includes:</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>Implement PD policy engine, protocol layer, physical layer.</p></li>
+<li><p>Implement default platform policy for the USB-C ports on the system.</p></li>
+<li><p>Provide control query I2C interface hooks for EC.</p></li>
+</ul>
+</div></blockquote>
+</li>
+<li><p>Embedded controller task includes:</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>Implement I2C interface to PD controller</p></li>
+<li><p>Implement UCSI update EC’s mailbox</p></li>
+<li><p>Implement SCI, update EC’s mailbox</p></li>
+<li><p>Communicate status change, provide role swap hooks, etc</p></li>
+</ul>
+</div></blockquote>
+</li>
+<li><p>Bios ACPI task includes:</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>Report USB-C connector to the OS</p></li>
+<li><p>Implement UCSI mail box paradigm</p></li>
+<li><p>Initialization of EC’s mailbox</p></li>
+<li><p>_DSM method that notifies EC to read the OS message</p></li>
+</ul>
+</div></blockquote>
+</li>
+</ul>
+</div></blockquote>
+<ol class="arabic simple" start="5">
+<li><p>Bios bring up for UCSI:</p></li>
+</ol>
+<blockquote>
+<div><figure class="align-default" id="bios-ucsi">
+<a class="reference internal image-reference" href="../../_images/bios_ucsi.png"><img alt="../../_images/bios_ucsi.png" src="../../_images/bios_ucsi.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="bios-ucsi2">
+<a class="reference internal image-reference" href="../../_images/bios_ucsi2.png"><img alt="../../_images/bios_ucsi2.png" src="../../_images/bios_ucsi2.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="bios-ucsi3">
+<a class="reference internal image-reference" href="../../_images/bios_ucsi3.png"><img alt="../../_images/bios_ucsi3.png" src="../../_images/bios_ucsi3.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</section>
+<section id="feature-implementation-details">
+<h2>Feature Implementation Details<a class="headerlink" href="#feature-implementation-details" title="Permalink to this heading"></a></h2>
+<ul>
+<li><p>UCSI implementation on the IFX PD controller:</p>
+<blockquote>
+<div><blockquote>
+<div><figure class="align-default" id="ifx-pd">
+<a class="reference internal image-reference" href="../../_images/ifx_pd.png"><img alt="../../_images/ifx_pd.png" src="../../_images/ifx_pd.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<ul>
+<li><p>CCGx Implements UCSI &amp; HPI on the I2C interface between EC &amp; CCGx devices</p></li>
+<li><p>UCSI interface will be exposed within the HPI Space at offset 0xF000</p></li>
+<li><p>CCGx supports the pass through mode which means it can decode the original UCSI protocol.</p></li>
+<li><p>There is no need for EC to translate the UCSI message to PD protocol.</p>
+<blockquote>
+<div><figure class="align-default" id="ifx-pd2">
+<a class="reference internal image-reference" href="../../_images/ifx_pd2.png"><img alt="../../_images/ifx_pd2.png" src="../../_images/ifx_pd2.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</li>
+<li><p>UCSI memory region in CCGx starts at offset 0xF000 &amp; end at 0xF02F</p></li>
+<li><p>The UCSI memory region is split into read-only and write-only regions (from the OS and EC perspective. Refer to UCSI Specification for more details on the field)</p></li>
+<li><p>Memory map definition is the same as used in the OS-BIOS-EC interface</p>
+<blockquote>
+<div><figure class="align-default" id="memory-map">
+<a class="reference internal image-reference" href="../../_images/memory_map.png"><img alt="../../_images/memory_map.png" src="../../_images/memory_map.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</li>
+<li><p>UCSI commands need to support system:</p>
+<blockquote>
+<div><figure class="align-default" id="ucsi-cmd">
+<a class="reference internal image-reference" href="../../_images/ucsi_cmd.png"><img alt="../../_images/ucsi_cmd.png" src="../../_images/ucsi_cmd.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="ucsi-cmd2">
+<a class="reference internal image-reference" href="../../_images/ucsi_cmd2.png"><img alt="../../_images/ucsi_cmd2.png" src="../../_images/ucsi_cmd2.png" style="width: 600px;" /></a>
+</figure>
+<ol class="loweralpha simple">
+<li><p>UCSI driver issues a UCSI command, by writing into CONTROL and MESSAGE_OUT region in the shared memory and  invokes the _DSM ACPI method to trigger the BIOS to handle the write</p></li>
+<li><p>BIOS _DSM code will copy the write-only regions from shared memory to the EC via the 0x62/0x66 port invoking a custom EC command. The interface between the EC and BIOS can be something custom as well.</p></li>
+<li><p>EC takes the data written to it and sends it to CCGX by writing to the respective write-only regions.</p></li>
+<li><p>CCGX raises an interrupt by making the INT# line low</p></li>
+<li><p>EC reads the read-only regions from CCGX and issues an SCI which alerts the BIOS</p></li>
+<li><p>BIOS’s SCI handler will read this data from the EC and issues an ACPI Notify to the OS</p></li>
+<li><p>OS driver will read the read-only regions (MESSAGE_IN &amp; CCI) and handle the response as needed</p></li>
+</ol>
+</div></blockquote>
+</li>
+<li><p>This example demonstrates the OS issued UCSI Command - Get Capability</p>
+<blockquote>
+<div><figure class="align-default" id="ucsi-cmd3">
+<a class="reference internal image-reference" href="../../_images/ucsi_cmd3.png"><img alt="../../_images/ucsi_cmd3.png" src="../../_images/ucsi_cmd3.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</li>
+<li><p>UCSI Command - Get Capability Continuation</p>
+<blockquote>
+<div><figure class="align-default" id="ucsi-cmd4">
+<a class="reference internal image-reference" href="../../_images/ucsi_cmd4.png"><img alt="../../_images/ucsi_cmd4.png" src="../../_images/ucsi_cmd4.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="ucsi-cmd5">
+<a class="reference internal image-reference" href="../../_images/ucsi_cmd5.png"><img alt="../../_images/ucsi_cmd5.png" src="../../_images/ucsi_cmd5.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="ucsi-cmd6">
+<a class="reference internal image-reference" href="../../_images/ucsi_cmd6.png"><img alt="../../_images/ucsi_cmd6.png" src="../../_images/ucsi_cmd6.png" style="width: 600px;" /></a>
+</figure>
+<ol class="loweralpha simple">
+<li><p>CCGX raises an interrupt by making the INT# line low</p></li>
+<li><p>EC reads from the MESSAGE_IN &amp; CCI registers in CCGX and issues an SCI which alerts the BIOS</p></li>
+<li><p>BIOS’s SCI handler will read this data from the EC and issues an ACPI Notify to the OS</p></li>
+<li><p>OS driver will read the read-only regions (MESSAGE_IN &amp; CCI) and handle the response as needed</p></li>
+</ol>
+</div></blockquote>
+</li>
+<li><p>This example demonstrates the UCSI asynchronous notification flow when a device is connected. [Note: OS should have issued the SET_NOTIFICATION_ENABLE with Connect Change bit set to receive this event]</p>
+<blockquote>
+<div><figure class="align-default" id="id1">
+<a class="reference internal image-reference" href="../../_images/ucsi_cmd7.png"><img alt="../../_images/ucsi_cmd7.png" src="../../_images/ucsi_cmd7.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="id2">
+<a class="reference internal image-reference" href="../../_images/ucsi_cmd8.png"><img alt="../../_images/ucsi_cmd8.png" src="../../_images/ucsi_cmd8.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</li>
+</ul>
+</div></blockquote>
+</li>
+<li><p>UCSI implementation on the TI PD controller:</p>
+<blockquote>
+<div><figure class="align-default" id="ucsi-cmd9">
+<a class="reference internal image-reference" href="../../_images/ucsi_cmd9.png"><img alt="../../_images/ucsi_cmd9.png" src="../../_images/ucsi_cmd9.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="ucsi-cmd10">
+<a class="reference internal image-reference" href="../../_images/ucsi_cmd10.png"><img alt="../../_images/ucsi_cmd10.png" src="../../_images/ucsi_cmd10.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</li>
+</ul>
+<p>For example, TI cannot support PPM_Reset command.
+When EC receives this command from Bios, it needs to send command to TI to reset PD controller.
+EC also needs to reset the internal data to default value.
+Then send command complete response to Bios.</p>
+</section>
+<section id="feature-firmware-domain-interactions">
+<h2>Feature Firmware Domain Interactions<a class="headerlink" href="#feature-firmware-domain-interactions" title="Permalink to this heading"></a></h2>
+<p>Support Windows driver</p>
+</section>
+<section id="firmware-dependency">
+<h2>Firmware Dependency<a class="headerlink" href="#firmware-dependency" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>SBIOS to EC firmware interface definition</p></li>
+<li><p>ESPI EC support on platform</p></li>
+<li><p>EC depends on eSPI bus being initialized prior to use</p></li>
+<li><p>ESPI initialization sequence documented in PPR</p></li>
+<li><p>CPM to SBIOS interface in UEFI definition</p></li>
+<li><p>DSDT/SSDT ACPI tables for EC definition</p></li>
+<li><p>MMIO/IO APCB token decode ranges definition</p></li>
+<li><p>APCB binary with MMIO/IO tokens</p></li>
+<li><p>EC FW binary</p></li>
+</ul>
+</section>
+<section id="feature-verification-environment">
+<h2>Feature Verification Environment<a class="headerlink" href="#feature-verification-environment" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>Windows OS</p></li>
+<li><p>HLK</p></li>
+</ul>
+</section>
+<section id="feature-verification-test-plan-details">
+<h2>Feature Verification Test Plan details<a class="headerlink" href="#feature-verification-test-plan-details" title="Permalink to this heading"></a></h2>
+<ul>
+<li><p>USB-C Host systems required to pass Windows HLK test for Windows hardware compatibility certification</p></li>
+<li><p>USB-C Controller + EC required to implement all UCSI features as per the UCSI specification</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>Windows 10 also requires several UCSI features that are marked as “Optional” in the UCSI Specification</p></li>
+</ul>
+</div></blockquote>
+</li>
+<li><p>USB-C/PD HLK tests includes:</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>USC-C ACPI Validation Test</p></li>
+<li><p>UCSI Command Tests</p></li>
+<li><p>Power Role Swap Tests</p></li>
+<li><p>Data Role Swap Tests</p></li>
+<li><p>Battery Charging Tests</p></li>
+</ul>
+</div></blockquote>
+</li>
+</ul>
+</section>
+<section id="feature-test-plan-types">
+<h2>Feature Test Plan Types<a class="headerlink" href="#feature-test-plan-types" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>Unit</p></li>
+<li><p>Integration</p></li>
+<li><p>Test Vehicle (TV) board</p></li>
+</ul>
+</section>
+<section id="feature-verification-unit-test-plan">
+<h2>Feature Verification Unit Test Plan<a class="headerlink" href="#feature-verification-unit-test-plan" title="Permalink to this heading"></a></h2>
+<ul>
+<li><p>HLK Test Server</p></li>
+<li><p>UCSI 1.x compliant Windows desktop systems.</p></li>
+<li><p>Super MUTT Hardware</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>Power adapter</p></li>
+</ul>
+</div></blockquote>
+</li>
+<li><p>USB Type-C PD capable cable.</p></li>
+<li><p>USB 2.0 and USB 3.0 device</p></li>
+<li><p>A switch to connect Server, SUT and Partner into same net. Highly suggest to use wire to set-up net environment.</p>
+<blockquote>
+<div><figure class="align-default" id="id3">
+<a class="reference internal image-reference" href="../../_images/ucsi_test.png"><img alt="../../_images/ucsi_test.png" src="../../_images/ucsi_test.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</li>
+</ul>
+</section>
+<section id="feature-verification-dependencies">
+<h2>Feature Verification Dependencies<a class="headerlink" href="#feature-verification-dependencies" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>ESPI EC support in the environment</p></li>
+<li><p>PD controller FW</p></li>
+<li><p>Bios implementation</p></li>
+</ul>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, Advanced Micro Devices, Inc. All rights reserved..</p>
+  </div>
+
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

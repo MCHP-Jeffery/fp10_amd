@@ -1,0 +1,111 @@
+#;*****************************************************************************
+#; * Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
+#; ******************************************************************************
+#; */
+
+
+CONFIG_SOC_MEC172X_NSZ=y
+CONFIG_SOC_SERIES_MEC172X=y
+CONFIG_BOARD_MEC1723_PHXMAYANLILAC=y
+CONFIG_MAIN_STACK_SIZE=2048
+CONFIG_RTOS_TIMER=y
+CONFIG_CLOCK_CONTROL=y
+CONFIG_GPIO=y
+CONFIG_PINCTRL=y
+CONFIG_SERIAL=y
+CONFIG_CONSOLE=y
+CONFIG_UART_CONSOLE=y
+CONFIG_ADC=n
+CONFIG_PWM=y
+CONFIG_SENSOR=y
+CONFIG_I2C=y
+CONFIG_I2C_INIT_PRIORITY=60
+CONFIG_ESPI=y
+CONFIG_SPI=n
+CONFIG_SPI_ASYNC=n
+CONFIG_REBOOT=y
+CONFIG_SMCHOST_EVENT_DRIVEN_TASK=y
+
+#SHELL
+#---------------------
+CONFIG_SHELL=n
+CONFIG_SHELL_CMDS=n
+CONFIG_SHELL_HISTORY=n
+CONFIG_SHELL_BACKEND_SERIAL=n
+CONFIG_REBOOT_SHELL=n
+CONFIG_NVOPTION_SHELL=n
+CONFIG_AMD_MEMORY_SHELL=n
+CONFIG_AMD_GPIO_SHELL=n
+CONFIG_AMD_SPIFLASH_SHELL=n
+
+#EEPROM
+#---------------------
+CONFIG_AMD_EEPROM_SHELL=n
+
+#SVI
+#---------------------
+CONFIG_VR_CONFIG_TABLE=y
+
+#Power and battery management
+#---------------------
+CONFIG_BATTERY_MANAGEMENT=y
+CONFIG_POWER_SOURCE_MANAGEMENT=y
+
+#UDC management
+#---------------------
+CONFIG_UART_INTERRUPT_DRIVEN=y
+CONFIG_UDC_MANAGEMENT=y
+
+#IO expander support
+#---------------------
+CONFIG_IO_EXPANDER=y
+
+#EC KEYBOARD AND PS2 DEVICE
+#---------------------
+CONFIG_KSCAN=y
+CONFIG_KSCAN_EC=y
+CONFIG_EC_AMDCRB_KEYBOARD=y
+CONFIG_GPIO_KSO_DRIVE=n
+CONFIG_PS2=n
+CONFIG_PS2_KEYBOARD=n
+CONFIG_PS2_MOUSE=n
+
+# EC FW features configuration
+# ! Don't enable ESPI_PERIPHERAL_UART,
+# ! UDC management will config this port.
+# ----------------------------
+CONFIG_ESPI_PERIPHERAL_HOST_IO_PVT=n
+CONFIG_ESPI_PERIPHERAL_UART=n
+CONFIG_ESPI_PERIPHERAL_UART_SOC_MAPPING=0
+
+#Code and Data Relocation
+#---------------------
+CONFIG_HAVE_CUSTOM_LINKER_SCRIPT=y
+CONFIG_CUSTOM_LINKER_SCRIPT="linker_amdecver.ld"
+
+#----------------------
+# EC FW requires eSPI driver OOB Rx callback
+CONFIG_ESPI_OOB_CHANNEL_RX_ASYNC=y
+# Enable support for OOB Manager
+CONFIG_OOBMNGR_SUPPORT=y
+#----------------------
+#SFH and I2C slave device
+#---------------------
+CONFIG_I2C_SLAVE=n
+CONFIG_SFH=n
+
+#Power save configuration
+#---------------------
+CONFIG_SLEEP=y
+CONFIG_VCI=y
+
+#eSPI SAF configuration
+#---------------------
+CONFIG_SAF_ENABLE_XIP=n
+CONFIG_SAF_SPI_WINBOND=n
+
+#Power Deliver
+#---------------------
+CONFIG_USBC_TIPD_TPS6699X=n
+CONFIG_USBC_TIPD_TPS6599X=y
+

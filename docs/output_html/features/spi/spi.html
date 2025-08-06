@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPI &mdash; AMD Zephyr EC Documentation</title>
+      <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+      <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+        <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/sphinx_highlight.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="USCI Device support" href="../ucsi/ucsi.html" />
+    <link rel="prev" title="System Power" href="../syspwr/syspwr.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            AMD Zephyr EC
+              <img src="../../_static/AMD_Logo.svg" class="logo" alt="Logo"/>
+          </a>
+              <div class="version">
+                0.01
+              </div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../introduction/index.html">Document Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/index.html">Developing with AMD Zephyr</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../codingrule/index.html">Coding Style</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../howtodoc/index.html">How to Write AMD Zephyr EC Specification</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../index.html">Features</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../index.html#overview">Overview</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../boardid/boardid.html">Board ID</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../acdcswitch/acdcswitch.html">AC/DC Switch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../charger/charger.html">AC Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../apml/apml.html">Advanced Platform Management Link (APML)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../battery/battery.html">Battery Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../button/button.html">Button</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../chargecurve/chargecurve.html">Battery device and charging curve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ecdebug/ecdebug.html">EC Debug</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../espidebug/espidebug.html">eSPI Diags Test Interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../init/init.html">EC Init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kbc/kbc.html">KBC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../lid/lid.html">Lid Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../pd/pd.html">Power Delivery over Type-c</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../powersequence/powersequence.html">Motherboard power sequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../stt/stt.html">Skin temperature tracking</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../syspwr/syspwr.html">System Power</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">SPI</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#definitions">Definitions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#introduction">Introduction</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-description">Feature Description</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-execution-flow">Feature Execution Flow</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-implementation-details">Feature Implementation Details</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-verification-environment">Feature Verification Environment</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../ucsi/ucsi.html">USCI Device support</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../wirelessmgm/wirelessmgm.html">Wireless Manageability</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">AMD Zephyr EC</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Features</a></li>
+      <li class="breadcrumb-item active">SPI</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="spi">
+<span id="id1"></span><h1>SPI<a class="headerlink" href="#spi" title="Permalink to this heading"></a></h1>
+<section id="definitions">
+<h2>Definitions<a class="headerlink" href="#definitions" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>x86 - Main processors executing the x86 Instruction Set Architecture</p></li>
+<li><p>PMFW - System Management firmware responsible for Power Management</p></li>
+<li><p>PMFW - System Management Unit processor that executes PMFW</p></li>
+<li><p>PSP - Platform Security Processor</p></li>
+<li><p>PSP FW - Security firmware executed by the PSP</p></li>
+<li><p>FCH - Fusion Controller Hub</p></li>
+<li><p>SOC - System On Chip</p></li>
+<li><p>DF - Data Fabric</p></li>
+<li><p>CCX - Core complex</p></li>
+<li><p>AGESA - AMD Generic Encapsulated Software Architecture is AMD reference code resistible for initializing the AMD SOC</p></li>
+<li><p>DXIO - Interconnect firmware responsible for initializing interconnect links (e.g PCIe)</p></li>
+<li><p>MP2 - Microprocessor that executes the sensor firmware</p></li>
+<li><p>MP2 FW - This is the firmware executed on the MP2 to program the sensor fusion controller</p></li>
+<li><p>ABL - AGESA BootLoader - AGESA SOC initialization code executed by the PSP</p></li>
+<li><p>UMC - Unified Memory Controller responsible for routing data to and from the system memory</p></li>
+<li><p>DDR - Double Data Rate channel to access the system memory</p></li>
+<li><p>DDR Phy - responsible for controlling the signaling on the DDR channel</p></li>
+<li><p>MEM - AGESA firmware responsible for programming the UMC and DDR Phy</p></li>
+<li><p>PMU - Phy Microcontroller Unit - responsible for training the DDR channel</p></li>
+</ul>
+</section>
+<section id="introduction">
+<h2>Introduction<a class="headerlink" href="#introduction" title="Permalink to this heading"></a></h2>
+<p>Serial Peripheral Interface (SPI) is an interface bus commonly used to send data between microcontrollers
+and small peripherals such as shift registers, sensors, and SD cards.
+It uses separate clock and data lines,
+along with a select line to choose the device you wish to talk to.</p>
+</section>
+<section id="feature-description">
+<h2>Feature Description<a class="headerlink" href="#feature-description" title="Permalink to this heading"></a></h2>
+<p>SPI is a “synchronous” data bus, which means that it uses separate lines for data
+and a “clock” that keeps both sides in perfect sync.
+The clock is an oscillating signal that tells the receiver exactly when to sample the bits on the data line.
+This could be the rising (low to high) or falling (high to low) edge of the clock signal.</p>
+<blockquote>
+<div><figure class="align-default" id="spi-signal">
+<a class="reference internal image-reference" href="../../_images/spi_signal.png"><img alt="../../_images/spi_signal.png" src="../../_images/spi_signal.png" style="width: 400px;" /></a>
+</figure>
+<figure class="align-default" id="spi-signal2">
+<a class="reference internal image-reference" href="../../_images/spi_signal2.png"><img alt="../../_images/spi_signal2.png" src="../../_images/spi_signal2.png" style="width: 400px;" /></a>
+</figure>
+</div></blockquote>
+</section>
+<section id="feature-execution-flow">
+<h2>Feature Execution Flow<a class="headerlink" href="#feature-execution-flow" title="Permalink to this heading"></a></h2>
+<ul>
+<li><p>Devices on SPI; SPI ROM Mux, TPM header and EC</p>
+<blockquote>
+<div><figure class="align-default" id="id2">
+<a class="reference internal image-reference" href="../../_images/spi_device.png"><img alt="../../_images/spi_device.png" src="../../_images/spi_device.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</li>
+<li><p>ROM sharing between APU and EC</p></li>
+<li><p>STX default uses 1x SPI ROM (1st ROM) and BOM option uses 2x SPI ROMs</p></li>
+<li><p>SPI ROM Mux is daisy chained on the lines from APU to EC</p></li>
+<li><p>Provide strapping option to support MAFS/SAFS on mother board, but feature can only be tested when new EC module (MEC1723)/ firmware is ready.</p>
+<blockquote>
+<div><ul class="simple">
+<li><p>SAFS need dedicated FCH Boot Strip.</p></li>
+<li><p>ESPI need to be swapped to SPI0 by reworking</p></li>
+<li><p>ESPI Alert need to use in-band mode</p></li>
+</ul>
+</div></blockquote>
+</li>
+<li><p>Default strapping option is SPI Sharing ROM/MAFS.</p></li>
+</ul>
+<p>Master Attached Flash Sharing refer to the scheme where flash components are attached to the eSPI master such as chipset. eSPI slaves are allowed to access to the shared flash component through the Flash Access channel.</p>
+<blockquote>
+<div><figure class="align-default" id="maf">
+<a class="reference internal image-reference" href="../../_images/MAF.png"><img alt="../../_images/MAF.png" src="../../_images/MAF.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<p>For AMD platform does not support eSPI when system in G3/S4/S5, EC acts as SPI master to access SPI ROM. The current design is as follows:</p>
+<blockquote>
+<div><figure class="align-default" id="share-rom">
+<a class="reference internal image-reference" href="../../_images/share_rom.png"><img alt="../../_images/share_rom.png" src="../../_images/share_rom.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<ul>
+<li><p>Master Attached Flash Sharing and Slave Attached Flash Sharing</p>
+<blockquote>
+<div><figure class="align-default" id="saf">
+<a class="reference internal image-reference" href="../../_images/SAF.png"><img alt="../../_images/SAF.png" src="../../_images/SAF.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</li>
+</ul>
+</section>
+<section id="feature-implementation-details">
+<h2>Feature Implementation Details<a class="headerlink" href="#feature-implementation-details" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>AMD PSP Enabled EC eSPI SPI-ROM Access System Workflow</p></li>
+</ul>
+<p>Current AMD Master Attached Flash Sharing (MAFS) scheme involves x86 cores to be constantly interrupted to handle SPI Flash access.  The SPI Flash accesses are mainly Write/Read/Erase.
+The requirement is to provide EC (Embedded Controller) with a design solution which does not interrupt x86 cores but still allows EC to proper access SPI Flash.</p>
+<ul class="simple">
+<li><p>EC places SPI-ROM transactions into eSPI buffer. Depending on transaction types(write/read.</p></li>
+<li><p>EC toggles GPIO pin GENINT1_L_AGPIO89_PSP_INTR0 as door-bell signal to PSP. This door-bell signal is interrupt based which generates interrupt to PSP. PSP is responsible to configure the GPIO and FCH for interrupt to be properly generated to PSP.</p></li>
+<li><p>Once PSP receives this door-bell signal, it controls the eSPI controller to interact with EC.  PSP then consumes the eSPI buffer and faithfully conducts the SPI-ROM transaction through Rom Armor V2 Client version.  For detailed PSP-EC communication protocol, please refer to the section “PSP-EC eSPI controller communication protocol”.</p></li>
+</ul>
+</section>
+<section id="feature-verification-environment">
+<h2>Feature Verification Environment<a class="headerlink" href="#feature-verification-environment" title="Permalink to this heading"></a></h2>
+<ul>
+<li><p>Because of the high-speed signals, SPI should only be used to send data over short distances (up to a few feet). If you need to send data further than that, lower the clock speed, and consider using specialized driver chips.</p></li>
+<li><p>If things aren’t working the way you think they should, a logic analyzer is a very helpful tool. Smart analyzers like the Saleae USB Logic Analyzer can even decode the data bytes for a display or logging.</p></li>
+<li><p>Read FLASH JEDCE ID</p>
+<blockquote>
+<div><figure class="align-default" id="read-id">
+<a class="reference internal image-reference" href="../../_images/read_id.png"><img alt="../../_images/read_id.png" src="../../_images/read_id.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</li>
+</ul>
+<p>MOSI send RDID command“0x9F”, MISO return 1-byte Manufacturer ID “0xC2” and 2-Byte Device ID “0x25 0x15”。FLASH JEDEC ID is “0xC2 0x25 0x15”.</p>
+<blockquote>
+<div><figure class="align-default" id="read-seq">
+<a class="reference internal image-reference" href="../../_images/read_seq.png"><img alt="../../_images/read_seq.png" src="../../_images/read_seq.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, Advanced Micro Devices, Inc. All rights reserved..</p>
+  </div>
+
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Power &mdash; AMD Zephyr EC Documentation</title>
+      <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+      <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+        <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/sphinx_highlight.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="SPI" href="../spi/spi.html" />
+    <link rel="prev" title="Skin temperature tracking" href="../stt/stt.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            AMD Zephyr EC
+              <img src="../../_static/AMD_Logo.svg" class="logo" alt="Logo"/>
+          </a>
+              <div class="version">
+                0.01
+              </div>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../introduction/index.html">Document Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/index.html">Developing with AMD Zephyr</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../codingrule/index.html">Coding Style</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../howtodoc/index.html">How to Write AMD Zephyr EC Specification</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../index.html">Features</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../index.html#overview">Overview</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../boardid/boardid.html">Board ID</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../acdcswitch/acdcswitch.html">AC/DC Switch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../charger/charger.html">AC Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../apml/apml.html">Advanced Platform Management Link (APML)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../battery/battery.html">Battery Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../button/button.html">Button</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../chargecurve/chargecurve.html">Battery device and charging curve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ecdebug/ecdebug.html">EC Debug</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../espidebug/espidebug.html">eSPI Diags Test Interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../init/init.html">EC Init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../kbc/kbc.html">KBC</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../lid/lid.html">Lid Device</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../pd/pd.html">Power Delivery over Type-c</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../powersequence/powersequence.html">Motherboard power sequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../stt/stt.html">Skin temperature tracking</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">System Power</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#definitions">Definitions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#document-reference">Document Reference</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#introduction">Introduction</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-description">Feature Description</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#firmware-requirements-document-reference">Firmware Requirements Document Reference</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#feature-execution-flow">Feature Execution Flow</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../spi/spi.html">SPI</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../ucsi/ucsi.html">USCI Device support</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../wirelessmgm/wirelessmgm.html">Wireless Manageability</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">AMD Zephyr EC</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Features</a></li>
+      <li class="breadcrumb-item active">System Power</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="system-power">
+<span id="syspwr"></span><h1>System Power<a class="headerlink" href="#system-power" title="Permalink to this heading"></a></h1>
+<section id="definitions">
+<h2>Definitions<a class="headerlink" href="#definitions" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>x86 - Main processors executing the x86 Instruction Set Architecture</p></li>
+<li><p>PMFW - System Management firmware responsible for Power Management</p></li>
+<li><p>PMFW - System Management Unit processor that executes PMFW</p></li>
+<li><p>PSP - Platform Security Processor</p></li>
+<li><p>PSP FW - Security firmware executed by the PSP</p></li>
+<li><p>FCH - Fusion Controller Hub</p></li>
+<li><p>SOC - System On Chip</p></li>
+<li><p>DF - Data Fabric</p></li>
+<li><p>CCX - Core complex</p></li>
+<li><p>AGESA - AMD Generic Encapsulated Software Architecture is AMD reference code resistible for initializing the AMD SOC</p></li>
+<li><p>DXIO - Interconnect firmware responsible for initializing interconnect links (e.g PCIe)</p></li>
+<li><p>MP2 - Microprocessor that executes the sensor firmware</p></li>
+<li><p>MP2 FW - This is the firmware executed on the MP2 to program the sensor fusion controller</p></li>
+<li><p>ABL - AGESA BootLoader - AGESA SOC initialization code executed by the PSP</p></li>
+<li><p>UMC - Unified Memory Controller responsible for routing data to and from the system memory</p></li>
+<li><p>DDR - Double Data Rate channel to access the system memory</p></li>
+<li><p>DDR Phy - responsible for controlling the signaling on the DDR channel</p></li>
+<li><p>MEM - AGESA firmware responsible for programming the UMC and DDR Phy</p></li>
+<li><p>PMU - Phy Microcontroller Unit - responsible for training the DDR channel</p></li>
+</ul>
+</section>
+<section id="document-reference">
+<h2>Document Reference<a class="headerlink" href="#document-reference" title="Permalink to this heading"></a></h2>
+<ul class="simple">
+<li><p>Add any references that will help to understand the content of this document:</p></li>
+<li><p>AMD CRB schematic.</p></li>
+<li><p>56983: Platform EC Module Interface Specification for Famil 19h Modules 70-77h</p></li>
+</ul>
+</section>
+<section id="introduction">
+<h2>Introduction<a class="headerlink" href="#introduction" title="Permalink to this heading"></a></h2>
+<p>This document describes the firmware architecture of EC that support system power feature. System power (PSYS) is the power draw as detected by the charger and delivered as an analog signal to the SVI3 regulator.</p>
+<p>PSYS output from the charger needs to be configured and this is done by the EC FW.</p>
+<p>The VR config table to set SVI3 Voltage Regulator is provided by power team and need to be initialized by EC FW.</p>
+<p>P3T - Peak Package Power Tracking, is a power limiter that ensures the instantaneous peak package power doesn’t exceed the set P3T Limit. With P3T enabled, the peak package power is expected to be throttled down below the p3t limit within 5us.</p>
+</section>
+<section id="feature-description">
+<h2>Feature Description<a class="headerlink" href="#feature-description" title="Permalink to this heading"></a></h2>
+<p>System power (PSYS) is the power draw as detected by the charger
+and delivered as an analog signal to the SVI3 regulator.
+The ADC in the regulator outputs a digital value which is available
+on the regulator’s telemetry interface.
+PMFW can read system power from this telemetry interface
+and use this information in its control loops that determine frequency
+and voltage settings for the various IPs in the SOC.</p>
+<blockquote>
+<div><figure class="align-default" id="syspwr-arch">
+<a class="reference internal image-reference" href="../../_images/syspwr_arch.png"><img alt="../../_images/syspwr_arch.png" src="../../_images/syspwr_arch.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</section>
+<section id="firmware-requirements-document-reference">
+<h2>Firmware Requirements Document Reference<a class="headerlink" href="#firmware-requirements-document-reference" title="Permalink to this heading"></a></h2>
+<p><a class="reference external" href="https://confluence.amd.com/display/PMA/System+Power+Telemetry+or+Psys">https://confluence.amd.com/display/PMA/System+Power+Telemetry+or+Psys</a>
+<a class="reference external" href="https://confluence.amd.com/display/CPP/P3t+preliminary+impact+on+notebooks">https://confluence.amd.com/display/CPP/P3t+preliminary+impact+on+notebooks</a></p>
+</section>
+<section id="feature-execution-flow">
+<h2>Feature Execution Flow<a class="headerlink" href="#feature-execution-flow" title="Permalink to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p>Battery Charger</p></li>
+</ol>
+<p>PSYS output from the charger needs to be enabled and this is done by the EC FW.
+On the CRB, there are two chargers - one for the brick and the other for the USB-PD.
+This is different from an OEM system where there is only one charger IC.
+The EC FW has to therefore properly enable the PSYS output from the appropriate charger IC on the CRB.</p>
+<ol class="arabic simple" start="2">
+<li><p>SVI3 Voltage Regulator</p></li>
+</ol>
+<p>The default voltage regulator on a Birman CRB is MPS 2845 which does not support PSYS.
+So, this regulator is replaced with MPS 2835, a test chip which supports PSYS.
+The DRMOS on the platform is pin compatible with MPS 2835, so no updates are required to the DRMOS.
+On Birman+ CRB, the regulator used is MPS 2825 which is a common footprint part, and it supports PSYS.</p>
+<blockquote>
+<div><figure class="align-default" id="psys-reg">
+<a class="reference internal image-reference" href="../../_images/psys_reg.png"><img alt="../../_images/psys_reg.png" src="../../_images/psys_reg.png" style="width: 600px;" /></a>
+</figure>
+<figure class="align-default" id="vr-init">
+<a class="reference internal image-reference" href="../../_images/vr_init.png"><img alt="../../_images/vr_init.png" src="../../_images/vr_init.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<p>The MP2835 voltage regulator from Monolithic Power Systems has implemented PSYS with the following control register:</p>
+<ol class="arabic simple" start="3">
+<li><p>Smart P3T</p></li>
+</ol>
+<p>P3T - Peak Package Power Tracking, is a power limiter that ensures the instantaneous peak package power doesn’t exceed the set P3T Limit. With P3T enabled, the peak package power is expected to be throttled down below the p3t limit within 5us.</p>
+<p>P3T, Peak package power will progressively reduce a power throttler as battery is discharged in a DC setting.</p>
+<p>P3T will reduce the number of prochot assertions which should allow for a significant uplift in performance at high power limits. In addition to this it will provide an alternative safety function for battery current limit.</p>
+<blockquote>
+<div><figure class="align-default" id="p3t">
+<a class="reference internal image-reference" href="../../_images/p3t.png"><img alt="../../_images/p3t.png" src="../../_images/p3t.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+<p>P3t prevents the current level from reaching its maximum limit by preventing the current from reaching to a level where prochot starts engaging.</p>
+<p>Evidence/Scenario:</p>
+<blockquote>
+<div><p>The chart below shows the comparison of 2 cases:</p>
+<blockquote>
+<div><ol class="arabic simple">
+<li><p>When p3t is not engaged (i.e. p3t is set fix to 216W)</p></li>
+<li><p>When p3t is engaged (i.e. p3t limit is determined on the basis of battery level)</p></li>
+</ol>
+</div></blockquote>
+</div></blockquote>
+<p>Workloads: In the following analysis gaming workloads are being considered as they show an interesting behavior due to its fluctuating nature.</p>
+<p>The following chart depicts that there is a significant increase in the score when p3t is implemented as compared to the system without p3t.</p>
+<p>Graph description:
+- Blue bar is the score when p3t is at 216W
+- Orange bar is the score when p3t is implemented in the system
+- The grey bar shows increase in score (in %)</p>
+<blockquote>
+<div><figure class="align-default" id="id1">
+<a class="reference internal image-reference" href="../../_images/workloads.png"><img alt="../../_images/workloads.png" src="../../_images/workloads.png" style="width: 600px;" /></a>
+</figure>
+</div></blockquote>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023, Advanced Micro Devices, Inc. All rights reserved..</p>
+  </div>
+
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
