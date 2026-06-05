@@ -12,8 +12,8 @@
 / {
 	model = "AMD MEC1723_Strix FP8 BirmanPlus CRB";
 	compatible = "microchip,mec1723_sstxbirmanplus", "microchip,mec172xnsz";
-	flash1: flash@d0400 {
-		reg = <0x000D0400 0x40000>;
+	flash1: flash@b0000 {
+		reg = <0x000B0000 0x40000>;
 	};
 	chosen {
 		zephyr,sram = &sram0;

@@ -408,5 +408,5 @@ void board_vrCfg_porInit(uint8_t portIdx, uint8_t slvAddr)
  */
 void board_vrCfg_vr_init(void)
 {
-    board_vrCfg_porInit(0, MP2845_I2C_ADDRESS_ID0);
+    //board_vrCfg_porInit(0, MP2845_I2C_ADDRESS_ID0);
 }

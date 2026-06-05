@@ -108,5 +108,5 @@ add_library(amdex2lib_lib STATIC IMPORTED GLOBAL)
 include_directories(ecfw_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 zephyr_compile_options(-Werror)
-zephyr_linker_sources(SECTIONS linker/custom-sections.ld)
+#zephyr_linker_sources(SECTIONS linker/custom-sections.ld)
 

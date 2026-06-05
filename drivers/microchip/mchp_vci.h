@@ -37,6 +37,12 @@ void md_vci_latchEnable(uint8_t u8ie);
  */
 void md_vci_polarity(uint8_t u8pol);
 
+/*
+ *@brief  VCI by default low active
+ * Flip polarity for low active pins
+ */
+void md_vci_polarity_reset(uint8_t u8pol);
+
 /**
  * @brief Get VCI input status.
  * 

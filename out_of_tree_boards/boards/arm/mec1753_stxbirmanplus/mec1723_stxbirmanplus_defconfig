@@ -79,11 +79,6 @@ CONFIG_ESPI_PERIPHERAL_HOST_IO_PVT=n
 CONFIG_ESPI_PERIPHERAL_UART=n
 CONFIG_ESPI_PERIPHERAL_UART_SOC_MAPPING=0
 
-#Code and Data Relocation
-#---------------------
-CONFIG_HAVE_CUSTOM_LINKER_SCRIPT=y
-CONFIG_CUSTOM_LINKER_SCRIPT="linker_amdecver.ld"
-
 #----------------------
 # EC FW requires eSPI driver OOB Rx callback
 CONFIG_ESPI_OOB_CHANNEL_RX_ASYNC=y

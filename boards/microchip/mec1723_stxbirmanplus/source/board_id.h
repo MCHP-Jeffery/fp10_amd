@@ -49,12 +49,14 @@ bool brdId_isRevC(void);
 
 #define BRDID_isTV                  (0)
 #define BRDID_isBirmanPlusDAP       (9 == brdId())
+#define BRDID_isBirmanPlus12L       (0x0C == brdId())
 #define BRDID_isREVA                (0)
 #define BRDID_isDAP                 (BRDID_isBirmanPlusDAP)
 #define BRDID_isBirmanPlus          (8 == brdId()     || \
                                      0x0E == brdId()  || \
+                                     0x0C == brdId()  || \
 									 BRDID_isBirmanPlusDAP )
-
+#define BRDID_isKoratPlus           (0x0A == brdId())
 #define BRDID_isPEO                 (brdId_isPEO())
 
 /*

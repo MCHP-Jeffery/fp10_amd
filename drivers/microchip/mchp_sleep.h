@@ -43,6 +43,10 @@ void slp_rtosTimer_disable(void);
 void slp_rtosTimer_Enable(uint32_t u32Preload);
 /* Read rtos timer preload register */
 uint32_t slp_rtosTimer_read_prld(void);
+/* Enable rtos timer halt */
+void slp_rtosTimer_halt_set(void);
+/* Disable rtos timer halt. */
+void slp_rtosTimer_halt_clear(void);
 /* Disable hiber timer */
 void slp_hiberTimer_disable(uint8_t channel);
 /* Enable hiber timer */

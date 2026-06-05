@@ -80,11 +80,11 @@ int board_init(void)
 	/**
 	 * Get Sys Config from rom 
 	 */
-	ret = brdSysConfig_Init();
-	if (ret) {
-		LOG_ERR("Failed to get Sys Config from rom: %d", ret);
-		return ret;
-	}
+	// ret = brdSysConfig_Init();
+	// if (ret) {
+	// 	LOG_ERR("Failed to get Sys Config from rom: %d", ret);
+	// 	return ret;
+	// }
 
 	/**
 	 * Get binding with GPIO driver

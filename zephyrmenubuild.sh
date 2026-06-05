@@ -12,7 +12,7 @@ function westbuild1723() {
     cp build/zephyr/zephyr.bin rom/mec1723
     cd rom/mec1723
     python3 ./mergboot.py
-    ./mec172x_spi_gen_lin_x86_64
+    ./mec175x_spi_gen_linux_x86_64
     python3 filecopy.py
     cp ec.bin $1.bin
     unset board
@@ -27,7 +27,7 @@ function westbuild1723onboard() {
     cp build/zephyr/zephyr.bin rom/mec1723
     cd rom/mec1723
     python3 ./mergboot.py
-    ./mec172x_spi_gen_lin_x86_64
+    ./mec175x_spi_gen_linux_x86_64
     python3 filecopy.py
     cp ec.bin $2/build/$1.bin
     unset board
@@ -40,7 +40,7 @@ function westbuild1723onserver() {
     cp build/zephyr/zephyr.bin rom/mec1723
     cd rom/mec1723
     python3 ./mergboot.py
-    ./mec172x_spi_gen_lin_x86_64
+    ./mec175x_spi_gen_linux_x86_64
     python3 filecopy.py
     cp ec.bin $2/build/$1.bin
     unset board

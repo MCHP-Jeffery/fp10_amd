@@ -15,7 +15,7 @@ MEMORY
     {
     /* AMD Added support EC version check */
     #if CONFIG_SOC_SERIES_MEC172X 
-    AMDECVER  (rx) : ORIGIN = 0xCFF40,    LENGTH = 256
+    AMDECVER  (rx) : ORIGIN = 0xBFF40,    LENGTH = 256
     #else
     AMDECVER  (rx) : ORIGIN = 0xC0000,    LENGTH = 256
     #endif

@@ -76,3 +76,7 @@ obj/*
 .project
 .pydevproject
 .settings/*
+
+# Windows mark-of-the-web ADS artifacts (created when extracting files
+# downloaded from the internet on Windows). Never commit these.
+*:Zone.Identifier

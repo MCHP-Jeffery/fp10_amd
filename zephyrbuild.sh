@@ -40,7 +40,7 @@ cd ./boards/microchip/$board/
 . ./gen_ioexptable.sh
 . ./gen_nativegpio.sh
 cd ../../..
-cp ./boards/microchip/$board/spi_cfg.txt ./rom/mec1723/spi_cfg.txt
+cp ./boards/microchip/$board/spi_cfg.ini ./rom/mec1723/spi_cfg.ini
 cp ./boards/microchip/$board/filecopy.py ./rom/mec1723/filecopy.py
 westbuild1723 $board $PWD
 fi
