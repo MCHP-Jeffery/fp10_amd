@@ -6,10 +6,6 @@
 # that contains .west.
 #
 
-west:
-  url: https://github.com/zephyrproject-rtos/west
-  version: v0.7.2
-
 manifest:
   defaults:
     remote: github_restricted
@@ -23,25 +19,25 @@ manifest:
   # The list of dependencies
   #
   projects:
-    # Open source branch uses official Zephyr tree
+    # Open source branch uses official Zephyr tree (aligned to official v3.2.0)
     - name: zephyr_public
       repo-path: zephyr.git
       path: ecfwwork/zephyr_fork
       remote: zephyrproject
-      #revision: v2.7-branch
-      revision: 003de78ce0dd213a1c7b3d159b967fb19a12aa45
+      revision: v3.2.0
       clone-depth: 1
       west-commands: scripts/west-commands.yml
 
+    # Module revisions below are taken from official Zephyr v3.2.0 west.yml.
     - name: cmsis
       path: ecfwwork/modules/hal/cmsis
       remote: zephyrproject
-      revision: c3bd2094f92d574377f7af2aec147ae181aa5f8e
+      revision: 093de61c2a7d12dc9253daf8692f61f793a9254a
 
     - name: hal_microchip
       path: ecfwwork/modules/hal/microchip
       remote: zephyrproject
-      revision: 870d05e6a64ea9548da6b907058b03c8c9420826
+      revision: 5d079f1683a00b801373bbbbf5d181d4e33b30d5
 
     - name: tinycrypt
       path: ecfwwork/modules/crypto/tinycrypt
