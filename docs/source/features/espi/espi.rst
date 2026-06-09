@@ -22,29 +22,90 @@ Definitions
 -  TAFS - Target Attached Flash Sharing Interface
 -  BARs - Base Address Registers
 
+Document Reference
+================================
+Add any references that will help to understand the content of this document.
+
+   - eSPI_SAFS_Implementation_Spec.doc
+   - ACPI_5_Errata_A.pdf
+   - 327432 espi_base_specification R1-5.pdf
+   - PSP_Enabled_EC_eSPI_Access_Design_Specification.pdf
+   - EC - eSPI Diags test interface FAD v1.0
+
+Features
+================================
+This section describes the design and architecture of the features. 
+The eSPI interface is used by the System Host to configure the chip and communicate with the logical devices implemented in the design through a series of read/write function registers.
+ 
+The eSPI interface consists of four channels:
+
+   - eSPI Peripheral Channel Interface
+   - eSPI Out Of Band Channel Interface
+ 
+   - eSPI Flash channel Interface: 
+
+      1.	General and Controller-Attached
+      2.	Target Attached Flash Sharing Interface
+ 
+   - eSPI Virtual Wires Channel
+
+There four channels are multiplexed onto the eSPI physical interface that connects the Embedded Controller device with the Host Chipset. Figure 0-1 below illustrates this multiplexing:
+
+   .. figure:: eSPI_multiplexing_block_diagram.png
+      :width: 600px
+      :name: eSPI_multiplexing_block_diagram
+
+      Figure 0-1 eSPI multiplexing block diagram.
+   
 eSPI Peripheral Channel
 ***************
 
-I/O Space Base Address Assignment Table
+Introduction
 ================================
-The eSPI Peripheral Channel maps accesses in the 16-bit I/O address space into internal bus accesses to addresses occupied by the resident Host Logical Devices. The BAR defines which addresses in I/O space are claimed for each Logical Device.
+The Enhanced SPI (eSPI) Interface is used by the System Host to configure the chip and communicate with the logical devices implemented in the design through a series of read/write registers.
 
-In the EC system If the host enable the peripheral channel, EC will config the PnP BARs first and then config all sub-device BARs before EC report the peripheral channel ready signal to the Host. The following table lists the AMD CRB contributed assignment table.
+The Base Address Registers allow any logical device’s runtime registers to be relocated in eSPI I/O space. All chip configuration register for the device is accessed indirectly through the eSPI I/O Configuration Port.
 
-   .. figure:: bar_assignment.PNG
-      :width: 600px
-      :name: bar_assignment
+Many Logical Devices may also be assessed via Host Memory cycles, instead of I/O cycles.
 
-      Table 1-1 AMD I/O and SRAM Component BARs ASSIGNMENT TABLE
+In addition to Host access of EC resources over the eSPI Peripheral Channel Interface, the interface also enables the EC to access Host memory through the Bus Master facility.
+
+
+I/O Space Base Address Registers (BARS)
+================================
+In the EC system If the host enable the peripheral channel, EC will configures the following sub-device BARs before EC report the peripheral channel ready signal to the Host.
+
++--------------------+----------------------------+---------------------------+---------------------------------+
+| I/O Device         | Init Function              | Host Address              | Feature                         |
++====================+============================+===========================+=================================+
+| INI_MBOX           | espi_xec_set_udc_port      | 0x0036/0x03FC             | UDC Universal Card PRESENT      |
++--------------------+----------------------------+---------------------------+---------------------------------+
+| INIT_KBC0          | init_kbc0                  | 0x0060                    |  KEYBOARD                       |
++--------------------+----------------------------+---------------------------+---------------------------------+
+| INIT_ACPI_EC0      | init_apci_ec0              | 0x0662                    |  EC_RAM / Q-Event               |
++--------------------+----------------------------+---------------------------+---------------------------------+
+| INIT_ACPI_EC1      | init_apci_ec1              | 0x0668                    |  Customized CMD                 |
++--------------------+----------------------------+---------------------------+---------------------------------+
+| INIT_ACPI_EC4      | espi_xec_set_udc_port      | 0x03F8                    |  UDC Universal Card PRESENT     |
++--------------------+----------------------------+---------------------------+---------------------------------+
+| INIT_SRAM0         | init_sram0                 | 0xFEEC2000                |  MMIO                           |
++--------------------+----------------------------+---------------------------+---------------------------------+
+| INIT_P80BD0        | init_p80bd0                | 0x0080                    |  POSTCODE                       |
++--------------------+----------------------------+---------------------------+---------------------------------+
+| INIT_UART0         | espi_xec_set_udc_port      | 0x03F8                    | UDC UART DONGLE PRESENT         |
++--------------------+----------------------------+---------------------------+---------------------------------+
 
 Software should ensure that no two BARs map the same eSPI I/O address. If two BARs do map to the same address. Then when an eSPI access is targeting the address with the BARs conflict, the BARs at the lowest internal address will be chosen.
 
-   .. figure:: irq_assignment.PNG
-      :width: 600px
-      :name: irq_assignment
-
-      Table 1-2 IRQ ASSIGNMENT TABLE
-
++----------+------------------+-------+---------------------------------+
+| Name     | Interrupt source | Value |Feature                          |
++==========+==================+=======+=================================+
+| 8042     | KIRQ             | 1     |     Keyboard                    |
++----------+------------------+-------+---------------------------------+
+| 8042     | MIRQ             | 12    |     Keyboard                    |
++----------+------------------+-------+---------------------------------+
+| UART     | UART             | 4     |  UDC UART DONGLE PRESENT        |
++----------+------------------+-------+---------------------------------+
 All enabled interrupt sources must be assigned a unique IRQ value in their registers. That is, IRQ numbers cannot be shared, and if two sources are assigned the same value, unpredictable results may occur. The value FFh, since it is the Disable encoding, is the only value that is allowed to appear in multiple registers.
 
 The steps of config the eSPI I/O Component (Configuration Port) in code level.
@@ -96,11 +157,43 @@ and the handle code segment is as following:
    :width: 600px
    :name: EC_UART
 
-   Figure 1-3 UDC UART dongle present board design.
+   Figure 1-18 UDC UART dongle present board design.
 
 The setting of the UART0 BARs address is 0x03f8 and the UART HW controller function is as following table. 
 The registers listed in the Runtime Register Summary table are for a single instance of the UART. 
 Host access for each register listed in this table is defined as an offset in the Host address space to the Block's Base Address, as defined by the instance's Base Address Register.
+The table 1-20 only illustrates the register of UART that host access it in the runtime case. 
+The detail of the bits field seen in the chip's datasheet.
+
++------------------+-------------------------+-------------------------------------------+
+| Host I/O address | register name           | Bits field                                |
++==================+=========================+===========================================+
+| 03F8h            | Receive Buffer Register | Received data                             |
++------------------+-------------------------+-------------------------------------------+
+| 03FDh            | Line Status Register    | bit0: Data ready, bit[7,1]: Error fields  |
++------------------+-------------------------+-------------------------------------------+
+| 03FEh            | Modern Status Register  | See AMD PPR                               | 
++------------------+-------------------------+-------------------------------------------+
+
+The following figures issue the sequence of the host access the EC UART controller through the eSPI peripheral channel with I/O access methods.
+
+.. figure:: ec_uart_seq1.png
+   :width: 600px
+   :name: ec_uart_seq1
+
+   Figure 1-21 Host read the UART controller's Modem Status Register to confirm the serial port is ready.
+
+.. figure:: ec_uart_seq2.png
+   :width: 600px
+   :name: ec_uart_seq2
+
+   Figure 1-22 Host read the UART controller's Line Status Register to confirm the UART if it's in the tx mode or if the received buffer is ready to accept a new char.
+
+.. figure:: ec_uart_seq3.png
+   :width: 600px
+   :name: ec_uart_seq3
+
+   Figure 1-23 Host write a data into the UART controller's Receive Buffer Register.
 
 The host will check the UART line status register if it's ready to accept a new char before sending the char. In the EC system the following callback function code that will handle the received the UART data.
 
@@ -130,88 +223,60 @@ The code interface is espihub_set_udc_port (ESPI_UDC_UDCPRESENT); and the handle
    :width: 600px
    :name: udc_present
 
-   Figure 1-4 UDC universal debug card present board design.
+   Figure 1-24 UDC universal debug card present board design.
+
+The setting of the ACPI_EC_4 address is 0x03f8 and the ACPI-ECI HW controller function is as following table. 
+The registers listed in the Runtime Register Summary table are for a single instance of the ACPI-ECI. 
+Host access for each register listed in this table is defined as an offset in the Host address space to the Block's Base Address, as defined by the instance's Base Address Register.
+
++------------------+-------------------------------------------------------+
+| Host I/O address | register name                                         |
++==================+=======================================================+
+| 03F8h            | OS2EC/EC2OS Data EC Byte 0                            |
++------------------+-------------------------------------------------------+
+| 03F9h            | OS2EC/EC2OS Data EC Byte 1                            |
++------------------+-------------------------------------------------------+
+| 03FAh            | OS2EC/EC2OS Data EC Byte 2                            |
++------------------+-------------------------------------------------------+
+| 03FBh            | OS2EC/EC2OS Data EC Byte 3                            |
++------------------+-------------------------------------------------------+
+| 03FCh            | OS COMMAND/OS2EC Data EC byte 0, OS STATUS/EC STATUS  |
++------------------+-------------------------------------------------------+
+| 03FDh            | OS BYTE Control/ EC Byte Control                      |
++------------------+-------------------------------------------------------+
+| 03FEh            | Reserved                                              | 
++------------------+-------------------------------------------------------+
+| 03FFh            | Reserved                                              |
++------------------+-------------------------------------------------------+
+   Table 1-25 I/O Component ACPI-ECI Controller register
+
++------------------+----------------------+
+| Host I/O address | register name        |
++==================+======================+
+| 03FCh            | Mailbox to EC        |
++------------------+----------------------+
+| 03FDh            | Mailbox to host      |
++------------------+----------------------+
+| 03FEh            |SMI interrupt source  | 
++------------------+----------------------+
+| 03FFh            |SMI interrupt mask    |
++------------------+----------------------+
+   Table 1-26 I/O Component Mailbox Controller register
+
+There is no EC FW to handle the received ACPI-ECI_4 and mailbox data. 
+In the UDC Universal card present, The EC's responsibly is only to set the BARs and help to set a bridge between EC and Host to normally do communication. 
+The FPGA in the UDC Universal card will extract the defined signal data flow and collect them for using. 
+So, there is no example EC received code shown in this chapter. 
+The usage of ACPI-ECI interface will be illustrated in the chapter of ECRAM. 
+
+The host accesses the ACPI-ECI through the eSPI peripheral channel with I/O access methods that still is same as the above chapter.
 
 POSTCODE - PORT80 (I/O Component)
 ================================
 The EC system config the PORT80 BARs to address 80h and enable this feature by default through the code segment init_p80bd0. 
 The interrupt handler code interface is p80bd0_isr and the handle code segment is as following, the per char code arrive the interrupt will be trigger one times. 
 The attribute register of the PORT80 controller will indicate the location of the char line, every interrupt data will be reported into the application register callback function app_udc_postcodeNotifier:
-
-.. code-block:: c
-
-   static void p80bd0_isr(const struct device *dev)
-   {
-      struct espi_xec_data *const data = (struct espi_xec_data *const)dev->data;
-      struct p80bd_regs *p80regs = (struct p80bd_regs *) xec_p80bd0_cfg.regbase;
-      struct espi_event evt = {ESPI_BUS_PERIPHERAL_NOTIFICATION, 0,  ESPI_PERIPHERAL_NODATA };
-      int count = 8; /* limit ISR to 8 bytes */
-      uint32_t dattr = p80regs->EC_DA;
-      while ((dattr & MCHP_P80BD_ECDA_NE) && (count--)) {/* Not empty? */
-         evt.evt_data = (dattr & 0xffu) | BIT(16);
-         switch (dattr & MCHP_P80BD_ECDA_LANE_MSK) {
-         case MCHP_P80BD_ECDA_LANE_0:
-            evt.evt_details |= (ESPI_PERIPHERAL_INDEX_0 << 16) | ESPI_PERIPHERAL_DEBUG_PORT80;
-            break;
-         case MCHP_P80BD_ECDA_LANE_1:
-            evt.evt_details |= (ESPI_PERIPHERAL_INDEX_1 << 16) |
-                     ESPI_PERIPHERAL_DEBUG_PORT80;
-            break;
-         case MCHP_P80BD_ECDA_LANE_2:
-            evt.evt_details |= (ESPI_PERIPHERAL_INDEX_2 << 16) |
-                     ESPI_PERIPHERAL_DEBUG_PORT80;
-            break;
-         case MCHP_P80BD_ECDA_LANE_3:
-            evt.evt_details |= (ESPI_PERIPHERAL_INDEX_3 << 16) |
-                     ESPI_PERIPHERAL_DEBUG_PORT80;
-            break;
-         default:
-            break;
-         }
-         if (evt.evt_details) {
-            espi_send_callbacks(&data->callbacks, dev, evt);
-            evt.evt_details = 0;
-         }
-      }
-      mchp_xec_ecia_info_girq_src_clr(xec_p80bd0_cfg.ecia_info);
-   }
-
 The following code segment illustrates how to assembly the postcode data which is a callback function and registered through the interface espihub_add_postcode_handler(app_udc_postcodeNotifier);
-
-.. code-block:: c
-
-   void app_udc_postcodeNotifier(uint8_t port_index, uint8_t code)
-   {
-      switch (port_index) {
-      case POSTCODE_PORT80:
-         if (_s_port80_code != code) {
-            _s_port80_code = code;
-         }
-         break;
-      case POSTCODE_PORT81:
-         if (_s_port81_code != code) {
-            _s_port81_code = code;
-         }
-         break;
-      case POSTCODE_PORT82:
-         if (_s_port82_code != code) {
-            _s_port82_code = code;
-         }
-         break;
-      case POSTCODE_PORT83:
-         if (_s_port83_code != code) {
-            _s_port83_code = code;
-         }
-         break;
-      default:
-         break;
-      }
-      _s_lastPostCode = DWORD_FROM_PORTS(_s_port83_code, _s_port82_code, _s_port81_code, _s_port80_code);
-      if (app_pseq_systemState() == SYSTEM_S0_STATE) {
-         wake_udctask();
-      }
-   }
-
 The following picture is HW designed, EC received the POSTCODE from the eSPI PORT80 peripheral channel and then EC send the POSTCODE number through the I2C physical bus into the ESP32 chip. 
 The ESP32 chip directly control the four LEDs based on the EC provided data.
 
@@ -219,7 +284,25 @@ The ESP32 chip directly control the four LEDs based on the EC provided data.
    :width: 600px
    :name: postcode_hw
 
-   Figure 1-5 The postcode led HW design.
+   Figure 1-27 The postcode led HW design.
+
+The registers listed in the Runtime Register Summary tables are for the single instance of the Port 80 32-Bit BIOS Debug Port. Because there are two Logical Devices, there are also two independent Base Address Registers allocated for it at the chip level: P80BAR0 (for Port 80 Logical Device 0) and P80BAR1 (for Port 80 Logical Device 1). P80BAR0 designates a 4-byte aligned location which may be accessed either 1, 2 or 4 bytes wide. The width is fixed at 4 bytes. 
+
+P80BAR1 designates a single byte. The width is fixed at 1 byte.
+
+Host access for each register listed in this table is defined by its associated Base Address Register. The Host Data Register, which may be accessed 1 to 4 bytes wide, is located at an offset of 0 relative to the P80BAR0 register. Traditionally this would be placed at I/O address 80h, occupying addresses 80h through 83h, but it may be assigned elsewhere.
+
++------------------+----------------------+
+| Host I/O address | register name        |
++==================+======================+
+| 0080h            | Host Data            |
++------------------+----------------------+
+
+.. figure:: port80_3.png
+   :width: 600px
+   :name: port80_3
+
+   Figure 1-30 Host write the PORT80 controller's Host data, and the related data will share in the EC Data value Register and EC Data attributes register.
 
 ECRAM/Q-Event - ACPI EC 0 (I/O Component)
 ================================
@@ -227,12 +310,29 @@ The ACPI Embedded Controller Interface (ACPI-ECI) is a Host/EC Message Interface
 The ACPI specification defines the standard hardware and software communications interface between the OS and an embedded controller. 
 This interface allows the OS to support a standard driver that can directly communicate with the embedded controller, allowing other drivers within the system to communicate with and use the EC resources; for example, ECRAM and Q-Event code. 
 
+.. figure:: acpi_interface.png
+   :width: 600px
+   :name: acpi_interface
+
+   Figure 1-31 The ACPI interface
+
+The setting of the ACPI_EC_0 address is 0x0662 and the ACPI-ECI HW controller function is as following table. 
+The registers listed in the Runtime Register Summary table are for a single instance of the ACPI-ECI. 
+Host access for each register listed in this table is defined as an offset in the Host address space to the Block's Base Address, as defined by the instance's Base Address Register.
+
+.. figure:: acpi_interface2.png
+   :width: 600px
+   :name: acpi_interface2
+
+   Table 1-32 I/O Component ACPI-ECI Controller register
+
 The host arrived interrupt interface is static void acpi_ec0_ibf_isr (const struct device *dev), the callback function smchost_acpi_handler registered in application level. All host arrived data handle in this function.
 
 The following steps are how to handle the ACPI-ECI data:
 
    1.	Check the IBF if the data in the queue buffer.
-   2.	Check the CD to determine the data that is command or data? (The first data of the message always is the ACPI command as shown in the followinng table 1-6)
+   2.	Check the CD to determine the data that is command or data?
+      (The first data of the message always is the ACPI command as shown in the followinng table 1-33)
    3.	Refer to the ACPI command, EC need to generate the SCI to ackwnowledge the OS before performing the operation.
 
 The following segment code illustrates the OS how to access the ECRAM through ACPI-ECI peirpheral I/O interface.
@@ -329,17 +429,22 @@ The EC system will get the EC_DATA and EC_KBC_STS data and push it into applicat
 And the registered function is kbc_handler. 
 The function interface kbc0_rd_req and kbc0_wr_req allow the EC to report the message to host. 
 
-.. figure:: 8042_1.PNG
-   :width: 600px
-   :name: 8042_1
-
-   Table 1-6 I/O Component 8042 Emulated Keyboard Controller register
++------------------+-------------------------+
+| Host I/O address | register name           |
++==================+=========================+
+| 0060/0064h       | Host_EC Data / CMD      |
++------------------+-------------------------+
+| 0060h            | EC_HOST Data / AUX Data |
++------------------+-------------------------+
+| 0064h            | Keyboard Status Read    |
++------------------+-------------------------+
+   Table 1-34 I/O Component 8042 Emulated Keyboard Controller register
 
 .. figure:: 8042_2.png
    :width: 600px
    :name: 8042_2
 
-   Table 1-7 The host read keyboard status instruction through the peripheral I/O component.
+   Table 1-35 The host read keyboard status instruction through the peripheral I/O component.
 
 MMIO - SRAM
 ================================
@@ -348,7 +453,7 @@ Memory transactions can be mapped into any segment of internal address space, as
 Each segment has a size that is an integer power of 2, and can be for Host access that is read-only, read/write, or write-only, configured by EC firmware. 
 
 The following code segment config the SRAM controller register for MMIO feature, and the SRAM's BAR is FEEC2000h. 
-pls check above I/O and SRAM Component BARs ASSIGNMENT TABLE.
+pls check Table 5-1-16 I/O and SRAM Component BARs ASSIGNMENT TABLE.
 
 .. code-block:: c
 
@@ -375,44 +480,30 @@ pls check above I/O and SRAM Component BARs ASSIGNMENT TABLE.
 eSPI Virtual Wires Channel
 ***************
 
-AMD Virtual Wire Register Assignments
+Introduction
 ================================
-The following Virtual Wire Register assignments to defined Virtual Wires are made by default. These assignments are necessarily fixed so that relevant hardware connections may be made within the EC. 
+The Virtual Wire Channel is used to emulate a number of signals that on previous generations of parts were implemented using physical pins on both the System core logic and the EC. These sideband pins are tunneled through eSPI as in-band messages.
 
-The IDX column holds the Index Number common to the Virtual Wire grouping SRC[n] to the right.
+Virtual Wire messages consist of packets with up to 4 signals with an associated index value. Messages can either be Controller-to-Target, which are inputs to the EC, or Target-to-Controller, which are outputs from the EC to the system. The 4 signals in a message are all in the same direction (Controller-to-Target or Target-toCOntroller).
 
-The DIR column holds the direction: Up is Target-to-Controller, Down is Controller-to-Target.
+In addition to general sideband signals, the Virtual Wire Channel is used to communicate Serial Interrupt Requests to the System Host. These in-band IRQ events are transmitted as Target-to-Controller messages using indexes 0 and 1. The Virtual Wire Channel guarantees that two transitions on a Serial Interrupt Request signal will both be sent to the Controller in two separate frames.
 
-The SRC columns [3:0] name the Virtual Wire that the corresponding CTVW/TCVW field defines.
+      Figure 2-6: PUT_VWIRE Operation.
 
-The VW REG column names the specific Virtual Wire register assigned to this VW group.
-
-The DEFAULT BITS [15:0] column holds the default setting that performs the association of the given register with the given VWire group. This set of bits declares:
-
-   - The VWire Index number of the group, in bits [7:0].
-   - The Reset Domain of the group, in bits [9:8].
-   - The individual Reset States of the VWire members of the group, in bits [15:12].
-
-This 16-bit field should never be altered, except temporarily for exceptional reasons, as it can break the HW functioning of the associated VWires, at either end of the eSPI bus.
-
-   .. figure:: AMD_VW_REGISTER_ASSIGNMENTS.PNG
+   .. figure:: GET_WIRE.png
       :width: 600px
-      :name: CANONICAL_VW_REGISTER_ASSIGNMENTS
+      :name: GET_WIRE
       
-      TABLE 2-1: CANONICAL VW REGISTER ASSIGNMENTS
+      Figure 2-7: GET_VWIRE Operation.
 
-The above VW table assignment you can config it in the code from the “mec172x-vw-routing. dtsi” file. 
+Virtual Wire Register Assignments
+================================
+The VW table assignment you can config it in the code from the “mec172x-vw-routing. dtsi” file. 
 The file path is ``“ZephyrEC\ecfwwork\zephyr_fork\dts\arm\microchip\mec172x\mec172x-vw-routing.dtsi”``, and the description as the following table 2-9.
 
    .. figure:: vw_dts.png
       :width: 600px
       :name: vw_dts
-
-   .. figure:: vw_dts_des.png
-      :width: 600px
-      :name: vw_dts_des
-            
-      Table 2-2 The description of mchp-xec-espi-vw-routing
 
 The eSPI vwire received event hander interface is vwire_handler. 
 If you want to assign a specific VW for customized using it should assign the IRQ table in the code symbol m2s_vwires_isr and reassign the vw pin as following code segment so that the VW interrupt can handle in the code function vwire_handler. 
@@ -425,36 +516,11 @@ The common interface of VW read/write operation are espi_xec_receive_vwire and e
 eSPI Out Of Band Channel
 ***************
 
-eSPI Out Of Band Channel Interface Description
+Introduction
 ================================
-The SMBus packets can be tunneled through eSPI as Out-Of-Band (OOB) messages. 
-The whole SMBus packet is embedded inside the eSPI OOB message as data. 
-Only SMBus block writes are tunneled through the eSPI OOB message. 
-The following table and figure illustrate the usage of the OOB channel interface.
-
-   .. figure:: oob_ch_cmd.png
-      :width: 600px
-      :name: oob_ch_cmd
-
-      Table 3-1: OOB Channel Supported Command.
-
-   .. figure:: oob_cycle_type.PNG
-      :width: 600px
-      :name: oob_cycle_type
-
-      Table 3-2: OOB Channel Supported Cycle Type.
-
-   .. figure:: oob_packet.png
-      :width: 600px
-      :name: oob_packet
-
-      Figure 3-3: OOB (Tunneled SMBus) Message Packet Format
-
-   .. figure:: oob_ch_status.PNG
-      :width: 600px
-      :name: oob_ch_status
-
-      Table 3-4: OOB Channel Status Field.
+The Out-of-Band (OOB) eSPI Channel is a component of eSPI logic. 
+The OOB Channel is used to tunnel packets that have historically been carried by links on physical pins. These may include reading temperatures from the Controller, 
+reading RTC registers from the Controller, and communicating with the Southbridge's embedded controller for “Out of Band” communication.
 
    .. figure:: PUT_OOB.png
       :width: 600px
@@ -474,23 +540,9 @@ The following table and figure illustrate the usage of the OOB channel interface
  
       Figure 3-7: GET_OOB Operation.
 
-eSPI Out Of Band Channel Usage
+eSPI Out Of Band Channel Usage or Communication protocol
 ================================
-The use of OOB differs from temperature monitoring techniques typical of I2C or PECI sensors. 
-Instead of receiving nothing but responses to measurement commands sent from the EC, 
-it is also possible for the EC to receive unsolicited OOB traffic from the Chipset for other reasons. 
-To avoid confusion with commanded traffic, then, the OOB Channel's Receiver should be Enabled at all times by default, 
-with a buffer designated in SRAM. On receiving an interrupt for incoming data, EC firmware should check first to determine whether it is a response to a command. 
-The following code segment config the SRAM address into the receive and transmit register to store the coming message for OOB channel. 
-The configuration enables the receive channel to receive the data any time. The interface of send and receive OOB message are espi_xec_send_oob and espi_xec_receive_oob. 
-The interrupt handler is function espi_oob_rx_handler.
-
-   .. figure:: oob_init.png
-      :width: 600px
-      :name: oob_init
-
-eSPI Out Of Band Channel Communication protocol
-================================
+Please see it in: RPMC over eSPI feature Design Specification.pdf
 
 Introduction
 -------------------------
@@ -498,107 +550,26 @@ This document outlines firmware support for SAFS implemented in an Embedded Cont
 All OOB messages and transaction must meet all these requirements detailed in this document that defined the rules of communication between the controller and target. 
 Otherwise, the transaction is a don't care. 
 
-The target device supports an OOB maximum 64 bytes data size. 
-This requires any OOB message with a payload size greater than 64 bytes to be broken up into two messages. 
-This interface is designed to support maximum 64 bytes data. 
-First, the priority is to ensure your customization data design is in the number of ranges 64. 
-
-.. note::
-   This document assumes the maximum OOB data size is 64 bytes.
-
-Instruction Header Description
--------------------------
-The message context header is a common header contained in each of the transaction messages. It used to help the system manages the messages’ data flow and route the message to specific instance device. It consists of an Instruction, instance, data size, data command and data content. 
-The phase of the message and data context illustrate in the following table 3-8.
-
-   .. figure:: phase_name.PNG
-      :width: 600px
-      :name: phase_name
- 
-      Table 3-8: The Phase Name Description
-
-Packet Data Format Description
--------------------------
-This chapter illustrates the packet data format. 
-It consists of message context and data context. 
-The data context phase could be broken-up when it exceeds the OOB maximum size setting 64 Bytes, 
-the data size phase indicates the data context length. 
-The messages' format show in the following table 3-9.
-
-.. figure:: controller_packet.PNG
-   :width: 600px
-   :name: controller_packet
-
-       Table 3-9: The Controller Packet Format
-
-The package is great than 64 bytes which will be broken-up into multiple packages. 
-The data context could be assembled later until all broken-up data arrived. 
-The broken-up messages' format show in the following table 3-10.
-
-   .. figure:: controller_brockenup_packet.PNG
-      :width: 600px
-      :name: controller_brockenup_packet
- 
-      Table 3-10: The controller Broken-up Packet Format
-
-Target Packet Description
--------------------------
-The target packet has fixed enhanced status, and the data format is as the following table 3-11. 
-The target status description is in the table 3-12. 
-The COMPLETION_FLAG Bit [0] indicates the controller's operation if it's successful and all set bits will be clean after reading.
-
-   .. figure:: target_packet.PNG
-      :width: 600px
-      :name: target_packet
- 
-      Table 3-11: The Target Packet Format
-
-   .. figure:: target_enhanced_status.png
-      :width: 600px
-      :name: target_enhanced_packet
- 
-      Table 3-12: The target Enhanced_Status fields description.
-
-Instruction Endings List Description
--------------------------
-   .. figure:: instruction_phase.PNG
-      :width: 600px
-      :name: instruction_phase
- 
-      Table 3-13: The target Enhanced_Status fields description.
-
-Controller Data Endings List Description
--------------------------
-   .. figure:: controller_data_ending_list.PNG
-      :width: 600px
-      :name: controller_data_ending_list
- 
-      Table 3-14: The Controller Data Endings List.
-
-Target Data Endings List
--------------------------
-   .. figure:: target_data_ending_list.png
-      :width: 600px
-      :name: target_data_ending_list
- 
-      Table 3-15: The Target Data Endings List.
-
-eRPMC calculation
--------------------------
-   .. figure:: erpmc_calculation.PNG
-      :width: 600px
-      :name: erpmc_calculation
- 
-      Table 3-16: The eRPMC calculation formula definition.
-
-   .. figure:: erpmc_calculation2.PNG
-      :width: 600px
-      :name: erpmc_calculation2
- 
-      Table 3-17: The eRPMC extended status definition.
-
 eSPI Flash Channel
 ***************
+
+Introduction
+================================
+The Flash Channel has two mutually exclusive functionalities, based on the system configuration:
+
+   - Controller-Attached Flash Sharing (CAFS/MAFS): 
+   In this configuration, the System BIOS Flash is electrically connected to the Host Chipset only, and the eSPI Flash Channel allows the EC to access the System Flash through the Chipset.
+   - Target-Attached Flash Sharing (TAFS/SAFS): 
+   In this configuration, the System BIOS Flash is one or two SPI Flash devices, electrically connected only to the EC. The Flash Channel allows the Host Chipset to access the Flash through the EC, for not only the BIOS but all information including security Region tables, Soft Straps and other Chipset-internal firmware and configuration information. Because this configuration is much more complex inside the EC.
+
+Architecture - MAFS
+================================
+ 
+   .. figure:: MAFS_ARCH.png
+      :width: 600px
+      :name: MAFS_ARCH
+ 
+      Figure 4-1-1: MAFS architecture.
 
 PSP vs EC For MAFS Design
 ================================
@@ -621,45 +592,7 @@ AMD PSP Enabled EC eSPI SPI-ROM Access System workflow
       :width: 600px
       :name: psp_enabled_saf
  
-      Figure 4-1: AMD PSP Enabled EC eSPI SPI-ROM Access System Overview
-
-EC places SPI-ROM transactions into eSPI buffer. Depending on transaction types(write/read), EC shall follow the packet data format outlined and defined in Figure 4-1-3: Peripheral Memory Write Packet Data Format and Figure 5-4-1-4: Peripheral Memory Read Packet Data Format. 
-
-EC toggles GPIO pin GENINT1_L_AGPIO89_PSP_INTR0 as door-bell signal to PSP. This door-bell signal is interrupt based which generates interrupt to PSP. PSP is responsible to configure the GPIO and FCH for interrupt to be properly generated to PSP. This involves initialization of GPIO, RSMU interrupt logics, setting FCH interrupt input enable bit, GENINT1_L_AGPIO89_PSP_INTR0 configurations, etc. The edge trigger mode is used. 
-
-Once PSP receives this door-bell signal, it controls the eSPI controller to interact with EC.  PSP then consumes the eSPI buffer and faithfully conducts the SPI-ROM transaction through Rom Armor V2 Client version.  For detailed PSP-EC communication protocol, please refer to the section “PSP-EC eSPI controller communication protocol”.
-
-The eSPI buffer size is configurable with maximum size of 128B. EC shall truncate and streamline its data transaction into multiple of 128B, if the entire data transaction size is bigger than 128B. 
-
-   .. figure:: memory_write.png
-      :width: 600px
-      :name: memory_write
- 
-      Figure 4-2: Peripheral Memory Write Packet Data Format
-
-   .. figure:: memory_read.png
-      :width: 600px
-      :name: memory_read
- 
-      Figure 4-3: Peripheral Memory Read Packet Data Format
-
-   .. figure:: completion_wo_data.png
-      :width: 600px
-      :name: completion_wo_data
- 
-      Figure 4-4: Peripheral Memory or I/O Completion with and Without Data Packet Format
-
-   .. figure:: fa_cmd.PNG
-      :width: 600px
-      :name: fa_cmd
- 
-      Figure 4-5: Flash Access Channel Supported Command.
-
-   .. figure:: fa_cycle.PNG
-      :width: 600px
-      :name: fa_cycle
- 
-      Figure 4-6: Flash Access Channel Supported Cycle Type.
+      Figure 4-1-2: AMD PSP Enabled EC eSPI SPI-ROM Access System Overview
 
 PSP-EC eSPI controller communication protocol
 ================================
@@ -709,11 +642,10 @@ Note: w.r.t: “GPIO pin GENINT1_L_AGPIO89_PSP_INTR0 acts as door-bell signal fo
 
    - For RMB, PSP uses GPIO89 as door-bell.
    - For PHX, PSP use internal register as door-bell, for PHX, eSPIx34 BIT7 is used as interrupt bit.
-   - PSP - https://ontrack-internal.amd.com/browse/FWDEV-41486
-   - EC - https://ontrack-internal.amd.com/browse/FWDEV-41487
 
-SAFS Mode
+Introduction - SAFS
 ================================
+Target-Attached Flash Sharing (SAFS/TAFS) is a defined eSPI concept, in which the BIOS Flash is connected only to the EC “Target”, and by which the EC shares this Flash with the CPU Chipset using the Flash Channel of the eSPI bus. SAFS applies only to certain systems. For other usage models, the SAFS feature should not be enabled, and accesses can then be performed by EC firmware, using its SPI interfaces directly. In these systems, the Controller-Attached Flash Sharing (CAFS/MAFS) option is also available.
 
 Boot from ESPI SAFS
 ================================
@@ -757,70 +689,99 @@ Once these steps are done, controller can execute MMIO read from or write to SAF
 
 There's no timeline defined to poll and get the SAFS readiness from device, and a status register is added to tell which step the hardware initialization execution reaches.
 
-    .. figure:: espi_reserved.PNG
-      :width: 600px
-      :name: espi_reserved
+SAFS Security Policy specific
+================================
++------------------+-----------------------------------------------------------+
+| Security Level   | Description                                               |
++==================+===========================================================+
+| LOW_LEVEL        | Tag 4 (LOW_LEVLE): Can read, write and erase              |
++------------------+-----------------------------------------------------------+
+| MEDIUM_LEVEL     | Tag 5 (MEDIUM_LEVLE): Can read, but can’t write and erase |
++------------------+-----------------------------------------------------------+
+| HIGH_LEVEL       | Tag 6 (HIGH_LEVEL): Can’t read, write and erase           |
++------------------+-----------------------------------------------------------+
+Note That:
+Tag 0: It’s boot tag, default sets accessible.
+
+Tag N: It’s undefined tag, default sets accessible.
+
+The rest of the tag and memory region accessible should be defined by PSP/BIOS as follows.
 
 eSPI Configuration
 ================================
-The sequence of eSPI configuration process.
+The registers documented here do not appear in any addressing space visible to EC Firmware or Host software. 
+They are accessed by the low-level eSPI commands GET_CONFIGURATION and SET_CONFIGURATION using a 12-bit addressing value to identify them. 
+Some bit fields are made available to EC firmware (RO or R/W), but as sideband information, and as such are visible in the registers documented elsewhere. 
+All Configuration Registers are intended to be set to their defaults on assertion of eSPI_RESET#. 
+The In-Band Reset command is available to reset Register 008h to its default setting but does not affect any other register or state machine.
 
     .. figure:: espi_config2.png
       :width: 600px
       :name: espi_config2
 
-      Figure 4-7: Send In-Band-Reset.
+      Figure 4-3-2: Send In-Band-Reset.
 
     .. figure:: espi_config3.png
       :width: 600px
       :name: espi_config3
 
-      Figure 4-8: SET_CONFIGURATION, offset_20H (Set Virtual Wire Channel Enable)
+      Figure 4-3-3: SET_CONFIGURATION, offset_20H (Set Virtual Wire Channel Enable)
 
     .. figure:: espi_config4.png
       :width: 600px
       :name: espi_config3
 
-      Figure 4-9: GET_CONFIGURATION, offset_20H (Get Virtual Wire Channel Is Not Ready)
+      Figure 4-3-4: GET_CONFIGURATION, offset_20H (Get Virtual Wire Channel Is Not Ready)
 
     .. figure:: espi_config5.png
       :width: 600px
       :name: espi_config5
 
-      Figure 4-10: GET_CONFIGURATION, offset_20H (Get Virtual Wire Channel Is Ready)
+      Figure 4-3-5: GET_CONFIGURATION, offset_20H (Get Virtual Wire Channel Is Ready)
 
     .. figure:: espi_config6.png
       :width: 600px
       :name: espi_config6
 
-      Figure 4-11: PUT_VWIRE (dessert VW ESPI_VWIRE_SIGNAL_PLTRST)
+      Figure 4-3-6: PUT_VWIRE (dessert VW ESPI_VWIRE_SIGNAL_PLTRST)
 
     .. figure:: espi_config7.png
       :width: 600px
       :name: espi_config7
 
-      Figure 4-12: SET_CONFIGURATION, offset_40H (Set Flash Channel Enable)
+      Figure 4-3-7: SET_CONFIGURATION, offset_40H (Set Flash Channel Enable)
 
     .. figure:: espi_config8.png
       :width: 600px
       :name: espi_config8
 
-      Figure 4-13: GET_CONFIGURATION, offset_40H (Get Flash Channel Is Not Ready)
+      Figure 4-3-8: GET_CONFIGURATION, offset_40H (Get Flash Channel Is Not Ready)
 
     .. figure:: espi_config9.png
       :width: 600px
       :name: espi_config9
 
-      Figure 4-14: GET_CONFIGURATION, offset_40H (Get Flash Channel Is Ready)
+      Figure 4-3-9: GET_CONFIGURATION, offset_40H (Get Flash Channel Is Ready)
 
     .. figure:: espi_config10.png
       :width: 600px
       :name: espi_config10
 
-      Figure 4-15: PUT_FLASH_NP (Read SPI_ROM Address 0x0020000 if it's SAFS mode)
+      Figure 4-3-10: PUT_FLASH_NP (Read SPI_ROM Address 0x0020000 if it's SAFS mode)
 
     .. figure:: espi_config11.png
       :width: 600px
       :name: espi_config11
 
-      Figure 4-16: GET_VWIRE (EC Send ESPI_VWIRE_SIGNAL_SLV_BOOT_DONE & ESPI_VWIRE_SIGNAL_SLV_BOOT_STS)
+      Figure 4-3-11: GET_VWIRE (EC Send ESPI_VWIRE_SIGNAL_SLV_BOOT_DONE & ESPI_VWIRE_SIGNAL_SLV_BOOT_STS)
+
+eSPI Conclusion
+***************
+All the eSPI feature is related to EC capabilities and FCH HW design. 
+There are a few features that EC supported but the FCH silicon is not using. 
+This document illustrates a part of these features, the details need check in their datasheet.
+
+If you encounter the eSPI related issues. 
+A simple method is to check the feature if EC issues a correct message or receive a correspond information. 
+You can try to collect the EC logs or enhanced EC logs that is enough. 
+If this way does not work, another way is to collect the eSPI bus trace and compare the signal data with datasheet and this document's comments as above logical data. 

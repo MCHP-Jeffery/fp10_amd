@@ -86,7 +86,7 @@ void smchost_thread(void *p1, void *p2, void *p3);
  */
 void send_to_host(uint8_t *pdata, uint8_t len);
 
-#ifdef CONFIG_SMCHOST_EVENT_DRIVEN_TASK
+#if CONFIG_SMCHOST_EVENT_DRIVEN_TASK
 /**
  * @brief Indicate smchost task there is an event that requires to be processed.
  */

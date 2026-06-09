@@ -3,8 +3,8 @@
 * Modifications copyright (c) 2023 Advanced Micro Devices, Inc.
 */
 
-#include <zephyr.h>
-#include <drivers/espi.h>
+#include <zephyr/kernel.h>
+#include <zephyr/drivers/espi.h>
 #include "kbchost.h"
 #include "ps2kbaux.h"
 #include "gpio_ec.h"
@@ -15,7 +15,7 @@
 #include "board_sleep.h"
 #include "f_nv_options.h"
 #include "app_acpi.h"
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 
 LOG_MODULE_REGISTER(kbchost, CONFIG_KBCHOST_LOG_LEVEL);
 
@@ -68,7 +68,7 @@ K_MSGQ_DEFINE(from_host_queue, sizeof(struct host_byte), 8, 4);
 K_MSGQ_DEFINE(to_host_kb_queue, sizeof(uint8_t), TO_HOST_LEN, 4);
 K_SEM_DEFINE(kb_p60_sem, 0, 1);
 K_MUTEX_DEFINE(led_mutex);
-#ifdef CONFIG_PS2_MOUSE
+#if CONFIG_PS2_MOUSE
 static atomic_t ps2_reset;
 #endif
 static int kbc_init(void);
@@ -304,7 +304,7 @@ static int process_keyboard_data(uint8_t data, uint8_t *output)
 		data_port_state = DEFAULT_STATE;
 		break;
 	case SEND_TO_MOUSE_STATE:
-#ifdef CONFIG_PS2_MOUSE
+#if CONFIG_PS2_MOUSE
 		if (data == KBC_8042_RESET) {
 			atomic_set(&ps2_reset, 1U);
 			int attempt = 0;
@@ -402,7 +402,9 @@ static int process_keyboard_data(uint8_t data, uint8_t *output)
 #if defined(CONFIG_PS2_KEYBOARD)
 			ps2_keyboard_write(data);
 #endif
-			output[out_len] = KBC_8042_ACK;
+			kbs_keyboard_set_default();
+			cmdbyte_enable_kbd();
+			output[out_len++] = KBC_8042_ACK;
 			break;
 		case KBC_8042_DEFAULT_DIS:
 			/* Set default and disable */
@@ -466,6 +468,11 @@ static int process_keyboard_data(uint8_t data, uint8_t *output)
 	return out_len;
 }
 
+/**
+ * Handle data transfer between host and EC.
+ *
+ * @param host_data Structure containing data and command/data flag from host.
+ */
 static void handle_from_to_host(struct host_byte host_data)
 {
 	uint8_t out_len;
@@ -530,13 +537,20 @@ static void handle_from_to_host(struct host_byte host_data)
 	}
 }
 
+/**
+ * Thread function to handle data from host and initialize KBC.
+ *
+ * @param p1 Unused parameter.
+ * @param p2 Unused parameter.
+ * @param p3 Unused parameter.
+ */
 void to_from_host_thread(void *p1, void *p2, void *p3)
 {
 	struct host_byte host_data;
 
 	kbc_init();
 	espihub_add_kbc_handler(kbc_handler);
-#ifdef CONFIG_KSCAN_EC
+#if CONFIG_KSCAN_EC
 	espihub_add_S0i3SelfRestore_handler(S0i3SelfRestore);
 #endif
 	while (true) {
@@ -552,6 +566,13 @@ void to_from_host_thread(void *p1, void *p2, void *p3)
 	}
 }
 
+/**
+ * Thread function to send keyboard data to host.
+ *
+ * @param p1 Unused parameter.
+ * @param p2 Unused parameter.
+ * @param p3 Unused parameter.
+ */
 void to_host_kb_thread(void *p1, void *p2, void *p3)
 {
 	uint32_t kb_data;
@@ -591,7 +612,7 @@ void to_host_kb_thread(void *p1, void *p2, void *p3)
 					 */
 					if (g_ui8MondernStandbySupport &&
 						app_pseq_systemState() == SYSTEM_S3_STATE) {
-#ifdef CONFIG_SLEEP
+#if CONFIG_SLEEP
 						board_slp_wake_up_from_kb();
 #endif
 					}
@@ -612,7 +633,11 @@ void to_host_kb_thread(void *p1, void *p2, void *p3)
 }
 
 #if defined(CONFIG_PS2_KEYBOARD)
-/* Callback passed to the PS2 instance handling the keyboard */
+/**
+ * Callback passed to the PS2 instance handling the keyboard.
+ *
+ * @param data Data byte received from PS2 keyboard.
+ */
 static void keyboard_callback(uint8_t data)
 {
 
@@ -630,7 +655,11 @@ static void keyboard_callback(uint8_t data)
 #endif
 
 #if defined(CONFIG_PS2_MOUSE)
-/* Callback passed to the PS2 instance handling the mouse */
+/**
+ * Callback passed to the PS2 instance handling the mouse.
+ *
+ * @param data Data byte received from PS2 mouse.
+ */
 static void mouse_callback(uint8_t data)
 {
 
@@ -659,7 +688,12 @@ static void mouse_callback(uint8_t data)
 #endif
 
 #if defined(CONFIG_KSCAN_EC)
-/* All the kb data is being pushed to kbc host in a single shot */
+/**
+ * Callback for matrix keyboard scan data.
+ *
+ * @param data Pointer to keyboard scan data buffer.
+ * @param len Length of data in buffer.
+ */
 static void mtx_keyboard_callback(uint8_t *data, uint8_t len)
 {
 
@@ -671,6 +705,11 @@ static void mtx_keyboard_callback(uint8_t *data, uint8_t len)
 }
 #endif
 
+/**
+ * Initialize KBC and PS2 devices.
+ *
+ * @return 0 on success, negative error code on failure.
+ */
 static int kbc_init(void)
 {
 	int ps2_kb_err = 0;
@@ -704,6 +743,11 @@ static int kbc_init(void)
 	return 0;
 }
 
+/**
+ * Disable KBC interface and associated devices.
+ *
+ * @return 0 on success, negative error code on failure.
+ */
 int kbc_disable_interface(void)
 {
 	int ret;
@@ -730,6 +774,11 @@ int kbc_disable_interface(void)
 	return 0;
 }
 
+/**
+ * Enable KBC interface and associated devices.
+ *
+ * @return 0 on success, negative error code on failure.
+ */
 int kbc_enable_interface(void)
 {
 	int ret;
@@ -756,77 +805,91 @@ int kbc_enable_interface(void)
 	return 0;
 }
 
-/*
- * This function re-init 8042KBC
- * and sync up IRQ1 status with 
- * host.
- * It can cause the OS thinks wakeup
- * event is KB if VW is re-init at
+/**
+ * Re-init 8042KBC and sync up IRQ1 status with host.
+ * It can cause the OS thinks wakeup event is KB if VW is re-init at
  * very early S0i3 resume phase.
+ *
+ * @return 0 on success, negative error code on failure.
  */
-uint8_t S0i3SelfRestore (void)
+uint8_t S0i3SelfRestore(void)
 {
 	int ret = 0;
 	uint8_t m_espi_ResetInS0i3;
-	GET_NV_OPTIONS(espi_ResetInS0i3 , m_espi_ResetInS0i3);
+	GET_NV_OPTIONS(espi_ResetInS0i3, m_espi_ResetInS0i3);
 
 	/* This proc is needed only if eSPI bus is reset in S0i3 */
 	if (m_espi_ResetInS0i3) {
-#ifdef CONFIG_SLEEP
+#if CONFIG_SLEEP
 		extern uint8_t g_ui8MondernStandbySupport;
-		extern uint8_t g_ui8isKbcWakeEvent; // 1 means KBC is wake source
+		extern uint8_t g_ui8isKbcWakeEvent;
 		LOG_INF("VW_Enable: MsFlag %d, KbcWakeEvt %d", g_ui8MondernStandbySupport, g_ui8isKbcWakeEvent);
 		if (g_ui8MondernStandbySupport && 1 == g_ui8isKbcWakeEvent) {
 			send_kb_to_host(0x65);
 			/* Sync up SIRQ1 status of APU side */
-			ret = espihub_kbc_write(E8042_PAUSE_IRQ, 0); // clear
+			ret = espihub_kbc_write(E8042_PAUSE_IRQ, 0);
 			for (uint8_t i = 0; i < 200; i++)
-				;										  // delay
-			ret = espihub_kbc_write(E8042_RESUME_IRQ, 0); // set
+				;
+			ret = espihub_kbc_write(E8042_RESUME_IRQ, 0);
 			for (uint8_t i = 0; i < 200; i++)
-				;										 // delay
-			ret = espihub_kbc_write(E8042_PAUSE_IRQ, 0); // clear
+				;
+			ret = espihub_kbc_write(E8042_PAUSE_IRQ, 0);
 			for (uint8_t i = 0; i < 200; i++)
-				;										  // delay
-			ret = espihub_kbc_write(E8042_RESUME_IRQ, 0); // set
-			if (ret)
-			{
+				;
+			ret = espihub_kbc_write(E8042_RESUME_IRQ, 0);
+			if (ret) {
 				LOG_ERR("%s fail: %d", __func__, ret);
 				return ret;
-		}
+			}
 			g_ui8isKbcWakeEvent = 0;
 			LOG_INF("VW_Enable: set KbcWakeEvt = %d", g_ui8isKbcWakeEvent);
 		}
 #endif
-	  }
+	}
 	return ret;
 }
 
-/* This handles the configuration data from the host for both,
- * keyboard and mouse
+/**
+ * Handle the configuration data from the host for both keyboard and mouse.
+ *
+ * @param data Data byte from host.
+ * @param cmd_data Command/data flag (1 = command, 0 = data).
  */
 void kbc_handler(uint8_t data, uint8_t cmd_data)
 {
 	struct host_byte host_data;
-	static uint8_t repeated_data_hack;
+	static uint8_t last_data;
+	static uint8_t last_cmd;
+	static bool has_prev;
 
 	host_data.data = data;
 	host_data.cmd = cmd_data;
 
-	/* Until we understand why the isrs are retriggered. This hack
-	 * is necessary in order to avoid returning FE due to  repeated
-	 * data which is processed in the DEFAULT_STATE. Therefore, fe
-	 * is returned and the host does not want to process further
+	/* Guard against ISR re-trigger delivering the same byte twice.
+	 * Only suppress if both data AND cmd_data match the previous
+	 * invocation, so that legitimate repeated host commands
+	 * (same data value but different cmd/data phase, or two
+	 * intentionally identical writes) are not dropped.
 	 */
-
-	if (repeated_data_hack == data) {
+	if (has_prev && last_data == data && last_cmd == cmd_data) {
+		/* Consume the duplicate but reset so a third identical
+		 * byte (which would be a real host retry) goes through.
+		 */
+		has_prev = false;
 		return;
 	}
 
-	repeated_data_hack = data;
+	last_data = data;
+	last_cmd = cmd_data;
+	has_prev = true;
 	k_msgq_put(&from_host_queue, &host_data, K_NO_WAIT);
 }
 
+/**
+ * Set keyboard LED states.
+ *
+ * @param leds LED state bitmask.
+ */
 void kbc_set_leds(uint8_t leds)
 {
 	int ret = 0;
@@ -863,7 +926,11 @@ void kbc_set_leds(uint8_t leds)
 
 #if defined(KBC_CAPS_LOCK) && !defined(CONFIG_DEBUG_LED)
 	gpio_set_type(KBC_CAPS_LOCK, GPIO_OUTPUT);
+#if defined(BRD_MDS_DORNE) || defined(BRD_MDS_AERIS)
+	ret = gpio_write_pin(KBC_CAPS_LOCK, GET_CAPS_LOCK(leds));
+#else
 	ret = gpio_write_pin(KBC_CAPS_LOCK, !GET_CAPS_LOCK(leds));
+#endif
 #endif
 	if (ret) {
 		LOG_ERR("Unable to write caps lock led");
@@ -883,6 +950,11 @@ void kbc_set_leds(uint8_t leds)
 #endif
 }
 
+/**
+ * Get current keyboard LED states.
+ *
+ * @return Current LED state bitmask.
+ */
 int kbc_get_leds(void)
 {
 	int ret;
@@ -894,8 +966,10 @@ int kbc_get_leds(void)
 	return ret;
 }
 
-/* Typically data len will by 1 expect for the cases where we have to
- * fake the keyboard ID for Kscan devices.
+/**
+ * Send keyboard data byte to host queue.
+ *
+ * @param data Data byte to send to host.
  */
 static void send_kb_to_host(uint8_t data)
 {
@@ -905,7 +979,7 @@ static void send_kb_to_host(uint8_t data)
 	 * event is KB.
 	 */
 	uint32_t optionVal;
-	GET_NV_OPTIONS(espi_ResetInS0i3 , optionVal);
+	GET_NV_OPTIONS(espi_ResetInS0i3, optionVal);
 	if (optionVal) {
 		if (g_ui8MondernStandbySupport &&
 			app_pseq_systemState() == SYSTEM_S3_STATE) {
@@ -916,8 +990,10 @@ static void send_kb_to_host(uint8_t data)
 	k_sem_give(&kb_p60_sem);
 }
 
+/**
+ * Purge all pending data from keyboard queue.
+ */
 static void purge_kb_queue(void)
 {
 	k_msgq_purge(&to_host_kb_queue);
 }
-

@@ -4,14 +4,15 @@
  */
 
 #include <errno.h>
-#include <kernel.h>
-#include <zephyr.h>
-#include <device.h>
-#include <logging/log.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/logging/log.h>
 #include <assert.h>
 #include "board_config.h"
 #include "app_pseq.h"
+#if (CONFIG_POWER_SOURCE_MANAGEMENT)
 #include "board_pwrSrc.h"
+#endif
 #include "f_nv_options.h"
 #include "app_acpi.h"
 #include "app_manOs.h"
@@ -55,6 +56,9 @@ struct k_timer _s_tidMpmEvtDbuc;
 /* used for re-establishing MpmEvent signal */
 static uint32_t _s_mpmEvtDbcCnt = 0;
 
+extern unsigned char mpm_pinout_act;
+
+
 /**************************** *
  *        Inner Functions     *
  * ************************** */
@@ -65,6 +69,7 @@ static uint32_t _s_mpmEvtDbcCnt = 0;
 static void _manOs_assertMpmEvent (void)
 {
 	gpio_write_pin(MPM_EVENT_N, 0);
+	mpm_pinout_act = 0;
 	LOGMOS("assert MPM_EVENT#");
 }
 
@@ -74,6 +79,7 @@ static void _manOs_assertMpmEvent (void)
 static void _manOs_deassertMpmEvent (void)
 {
 	gpio_write_pin(MPM_EVENT_N, 1);
+	mpm_pinout_act = 1;
 	LOGMOS("de-assert MPM_EVENT#");
 }
 
@@ -177,7 +183,7 @@ void app_manOs_EnterS0Hook (void)
 {
 	/* If the boot up is not for MPM_EVNET# */
 	if (app_manOs_getEnFlag()) {
-		if (gpio_was_set(MPM_EVENT_N)) {
+		if (gpio_was_mpm_set(MPM_EVENT_N)) {
 			_manOs_restartMpmEventDebounce();
 			LOGMOS("Enter S0 hook, MPM_EVENT# was set to 1, restart MPM_EVENT# debounce");
 		} else {
@@ -191,7 +197,7 @@ void app_manOs_EnterS0Hook (void)
 /**
  * @brief manOS hook in S0 exit
  */
-void app_manOs_ExitS0Hook ()
+void app_manOs_ExitS0Hook (void)
 {
 	_MOS_TRACE(9);
 }
@@ -226,13 +232,13 @@ void app_manOs_PwrBtnHook (void)
  *    2) +95us   app_manOs_EnterS5Hook()
  *    3) +15ms   app_manOs_ApuRstHook()
  */
-void app_manOs_ApuRstHook ()
+void app_manOs_ApuRstHook (void)
 {
 	uint32_t u32MpmEventSt = 0xFFFFFFFF;
 	uint32_t need2keepWlanPwr;
 
 	if (app_manOs_getEnFlag()) {
-		LOGMOS("ApuRst hook, MPM_EVENT# St = %d, wasSet = %d", gpio_read_pin(MPM_EVENT_N), gpio_was_set(MPM_EVENT_N));
+		LOGMOS("ApuRst hook, MPM_EVENT# St = %d, wasSet = %d", gpio_read_pin(MPM_EVENT_N), gpio_was_mpm_set(MPM_EVENT_N));
 		_MOS_TRACE(0x0B);
 
 		u32MpmEventSt = _manOs_sampleMpmEvent(); // sample the pin also leave it as de-asserted.
@@ -259,7 +265,7 @@ void app_manOs_ApuRstHook ()
 	GET_NV_OPTIONS(pwr_keepWlanPwrInS4, need2keepWlanPwr);
 	/* g_slyType = 2 stands for sleep S4, required by [CZN] PLAT-64301 */
 	if (!(2 == g_slyType && need2keepWlanPwr)) {
-		gpio_write_pin(ex_WLAN_PWREN, 0);          /* IO_12 (Keep if S4 && pwr_keepWlanPwrInS4) */
+		// ioexp_set(ex_WLAN_PWREN, 0);          /* IO_12 (Keep if S4 && pwr_keepWlanPwrInS4) */
 	}
 	/* --- add back for PLAT-81801 (20210427) --- */
 }
@@ -269,7 +275,7 @@ void app_manOs_ApuRstHook ()
  */
 void app_manOs_PwrSourceChange(void)
 {
-#ifdef CONFIG_POWER_SOURCE_MANAGEMENT
+#if CONFIG_POWER_SOURCE_MANAGEMENT
 	if (app_manOs_getEnFlag()) {
 		if (BOARD_PWR_BTY == board_pwrSrc_getCurrentPowerSource()) {
 			k_timer_start(&_s_tidBty, K_MSEC(2500), K_NO_WAIT);
@@ -280,6 +286,8 @@ void app_manOs_PwrSourceChange(void)
 
 /**
  * @brief manOS auto system power on timer callback
+ *
+ * @param timer Pointer to the timer structure
  */
 static void _manOs_timer_autoPwrOn (struct k_timer *timer)
 {
@@ -293,13 +301,15 @@ static void _manOs_timer_autoPwrOn (struct k_timer *timer)
 
 /**
  * @brief manOS check power source timer callback
+ *
+ * @param timer Pointer to the timer structure
  */
 static void _manOs_timer_checkPwrSrc (struct k_timer *timer)
 {
-	LOGMOS("PwrSrc hook - in timer cb, MPM_EVENT# St = %d, wasSet = %d", gpio_read_pin(MPM_EVENT_N), gpio_was_set(MPM_EVENT_N));
+	LOGMOS("PwrSrc hook - in timer cb, MPM_EVENT# St = %d, wasSet = %d", gpio_read_pin(MPM_EVENT_N), gpio_was_mpm_set(MPM_EVENT_N));
 	_MOS_TRACE(0x0E);
 
-#ifdef CONFIG_POWER_SOURCE_MANAGEMENT
+#if CONFIG_POWER_SOURCE_MANAGEMENT
 	if (BOARD_PWR_BTY == board_pwrSrc_getCurrentPowerSource()) {
 		_MOS_TRACE(0x0F);
 		LOGMOS("PwrSrc hook - in timer cb, de-assert MPM_EVENT# on Battery");
@@ -311,13 +321,15 @@ static void _manOs_timer_checkPwrSrc (struct k_timer *timer)
 
 /**
  * @brief manOS setup MPM_EVENT debounce timer callback
+ *
+ * @param timer Pointer to the timer structure
  */
 static void _manOs_timer_setupMpmEventDebounce (struct k_timer *timer)
 {
 	static uint8_t pinSt = 0;
 
-	if (!gpio_read_pin(SLP_S5) && !gpio_read_pin(SLP_S3) &&       // SoC in S0, and
-		gpio_was_set(MPM_EVENT_N) && !gpio_read_pin(MPM_EVENT_N) ) { // MPM_EVENT# is asserted by SoC
+	if (!SLP_S5_ASSERT && !SLP_S3_ASSERT &&       // SoC in S0, and
+		gpio_was_mpm_set(MPM_EVENT_N) && !gpio_read_pin(MPM_EVENT_N) ) { // MPM_EVENT# is asserted by SoC
 		if (pinSt) {                                              // status changed
 			pinSt = 0;
 			_s_mpmEvtDbcCnt = 0;
@@ -337,13 +349,13 @@ static void _manOs_timer_setupMpmEventDebounce (struct k_timer *timer)
 		}
 	}
 
-	LOGMOS("MPM_EVENT# debounce Cnt# %2d - dbceSt = %d, GPIO St = %d, wasSet = %d", _s_mpmEvtDbcCnt, pinSt, gpio_read_pin(MPM_EVENT_N), gpio_was_set(MPM_EVENT_N));
+	LOGMOS("MPM_EVENT# debounce Cnt# %2d - dbceSt = %d, GPIO St = %d, wasSet = %d", _s_mpmEvtDbcCnt, pinSt, gpio_read_pin(MPM_EVENT_N), gpio_was_mpm_set(MPM_EVENT_N));
 
 	return;
 
 _debounce_done:
 	_manOs_stopMpmEventDebounce();
-	if (!pinSt && !gpio_read_pin(SLP_S5) && !gpio_read_pin(SLP_S3)) {
+	if (!pinSt && !SLP_S5_ASSERT && !SLP_S3_ASSERT) {
 		_manOs_assertMpmEvent();
 		LOGMOS("MPM_EVENT# debounce finished -- Assert MPM_EVENT# again!");
 		_MOS_TRACE(0x11);
@@ -370,12 +382,12 @@ bool app_manOs_getEnFlag(void)
 /**
  * @brief manOs set enable flag
  *
- * @param     isEn:     True is enable
+ * @param isEn True is enable
  */
 void app_manOs_setEnFlag(bool isEn)
 {
 	SET_NV_OPTIONS(f_wirelessManagability, (!!isEn));
-	gpio_set_power(MPM_EVENT_N, isEn ? MCHP_GPIO_CTRL_PWRG_VTR_IO : MCHP_GPIO_CTRL_PWRG_OFF);
+	gpio_set_power(MPM_EVENT_N, isEn ? GPIO_CTRL_PWRG_VTR_IO : GPIO_CTRL_PWRG_OFF);
 }
 
 /**
@@ -395,7 +407,7 @@ void app_manOs_init (void)
 
 	uint32_t isEn;
 	GET_NV_OPTIONS(f_wirelessManagability, isEn);
-	gpio_set_power(MPM_EVENT_N, isEn ? MCHP_GPIO_CTRL_PWRG_VTR_IO : MCHP_GPIO_CTRL_PWRG_OFF);
+	gpio_set_power(MPM_EVENT_N, isEn ? GPIO_CTRL_PWRG_VTR_IO : GPIO_CTRL_PWRG_OFF);
 	LOGMOS("f_wirelessManagability = %d", isEn);
 
 	LOGMOS("%s: Exit", __FUNCTION__);
@@ -403,7 +415,13 @@ void app_manOs_init (void)
 
 /**
  * @brief manOs ACPI handler
- * 		  0x00 - Target OS; 0x01 - manOS; others - host OS
+ *        0x00 - Target OS; 0x01 - manOS; others - host OS
+ *
+ * @param isRead Read flag (1 for read, 0 for write)
+ * @param ui8Idx Index of the ACPI register
+ * @param pui8Data Pointer to data buffer
+ *
+ * @retval 1 on success, 0 otherwise
  */
 #if (DBG_MANOS)
 uint8_t app_manOs_AcpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
@@ -422,10 +440,10 @@ uint8_t app_manOs_AcpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Dat
 			case 0x13:  *pui8Data = ':'; break;
 			case 0x14:
 				switch(gpio_get_power(MPM_EVENT_N)) {
-					case MCHP_GPIO_CTRL_PWRG_VTR_IO:        *pui8Data = '0'; break;
-					case MCHP_GPIO_CTRL_PWRG_VCC_IO:    *pui8Data = '1'; break;
-					case MCHP_GPIO_CTRL_PWRG_OFF:  *pui8Data = '2'; break;
-					case MCHP_GPIO_CTRL_PWRG_RSVD:   *pui8Data = '3'; break;
+					case GPIO_CTRL_PWRG_VTR_IO:        *pui8Data = '0'; break;
+					// case MD_GPIO_EM_POWER__VccMain:    *pui8Data = '1'; break;
+					case GPIO_CTRL_PWRG_OFF:  *pui8Data = '2'; break;
+					// case MD_GPIO_EM_POWER__Reserved:   *pui8Data = '3'; break;
 					default:                           *pui8Data = '-'; break;
 			    }
 				break;
@@ -445,7 +463,7 @@ uint8_t app_manOs_AcpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Dat
 			case 0x2A:  *pui8Data = 'E'; break;
 			case 0x2B:  *pui8Data = 'T'; break;
 			case 0x2C:  *pui8Data = ':'; break;
-			case 0x2D:	*pui8Data = gpio_was_set(MPM_EVENT_N) ? '1' : '0';
+			case 0x2D:	*pui8Data = gpio_was_mpm_set(MPM_EVENT_N) ? '1' : '0';
 				break;
 			default:
 				break;
@@ -464,4 +482,3 @@ uint8_t app_manOs_AcpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Dat
 	return 1;
 }
 #endif
-

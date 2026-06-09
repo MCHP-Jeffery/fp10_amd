@@ -61,7 +61,7 @@ Feature Execution Flow
 
 - SPI ROM Mux is daisy chained on the lines from APU to EC 
 
-- Provide strapping option to support MAFS/SAFS on mother board, but feature can only be tested when new EC module (MEC1723)/ firmware is ready. 
+- Provide strapping option to support MAFS/SAFS on mother board, but feature can only be tested when new EC module firmware is ready. 
 
    - SAFS need dedicated FCH Boot Strip. 
    - ESPI need to be swapped to SPI0 by reworking 

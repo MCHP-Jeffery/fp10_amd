@@ -10,6 +10,7 @@
 /**
  * @brief System power states as defined in ACPI spec chapter 2-2.
  */
+#include "zephyr/toolchain/gcc.h"
 enum system_power_state {
 	/* Initial system status after system power on */
 	SYSTEM_INIT_STATE,
@@ -37,48 +38,53 @@ enum system_power_state {
 
 enum system_power_seq_stage {
 	/* power on initial status */
-	POWER_INIT = 0,
+	POWER_INIT = 0,  // 0
 	SETUP_GPIO_DEFAULT,
-	ENTER_TO_G3,
+	ENTER_TO_G3, 
 
-	FROM_G3_TO_S5,
+	FROM_G3_TO_S5,  // 3
 	FROM_G3_TO_S5_MID,
 	PWRGD_ASSERTED,
 	RELEASE_RSMRST,
 
-	FROM_G3_TO_S0,                  // 9
+	FROM_G3_TO_S0,  // 7       
 	FROM_G3_TO_S0_MID,
 	PWRGD_ASSERTED_IN_DC_MODE,
 	RELEASE_RSMRST_IN_DC_MODE,
 
-	FROM_S5_TO_G3,                  // 13
+	FROM_S5_TO_G3,  // 11 
 	FROM_S5_TO_G3_Part2,
 	FROM_S5_TO_G3_Part3,
 
-	FROM_S5S3_TO_S0,
+	FROM_S5S3_TO_S0,  // 14
 	PWR_BTNn_EC_ASSERTED,
 	FROM_S3_TO_S0,
 	FROM_S3_TO_S0_15ms,
 	TRANSFERED_INTO_S0,
 
-	FROM_S0_TO_S3S5,
+	FROM_S0_TO_S3S5,  // 19
 	FROM_S0_TO_S5,
 
-	FROM_S0_TO_S5_DDR5,
+	FROM_S0_TO_S5_MEM_PMIC, // 21
 	GOING_TO_S5,
 
-	FORCE_RESET,
+	FORCE_RESET,  // 23
+	FORCE_RESET_Part1,
 	FORCE_RESET_Part2,
 	FORCE_RESET_G3_TO_S5,
 	FORCE_RESET_G3_TO_S5_MID,
 	FORCE_RESET_PWRGD_ASSERTED,
 
-	FORCE_G3,
+	FORCE_G3,  // 29
+	FORCE_G3_Part1,
 	FORCE_G3_Part2,
 	FORCE_G3_Part3,
 
+	SEQ_NUM_MAX, // 33
+
 	STATE_NO_CHANGE = 0xff,
 };
+BUILD_ASSERT(SEQ_NUM_MAX == 33, "Sanity check failed: SEQ_NUM_MAX is not 33");
 
 enum boot_config_mode {
 	/* SPI sharing. FW is obtained directly from SPI flash but EC HW

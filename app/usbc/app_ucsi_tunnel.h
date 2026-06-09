@@ -42,12 +42,13 @@ typedef uint32_t APP_UCSI_CCI;
 #define _RW
 #endif
 
-
 typedef union {
 	uint32_t u32Ctrl[2];
 	uint8_t u8Ctrl[8];
 } APP_UCSI_CONTROL;
 
+/* UCSI V1.x */
+#if UCSI_REV_1_x_ENABLE
 typedef union {
 	uint32_t u32Buf[4];
 	uint16_t u16Buf[8];
@@ -71,11 +72,39 @@ typedef enum {
 	UCSI_MBOX_OFST_MSGIN   = 16,
 	UCSI_MBOX_OFST_MSGOUT  = 32,
 } F_UCSI_MAILBOX_ITEMS;
+#elif UCSI_REV_2_x_ENABLE
+/* UCSI V2.x */
+typedef union {
+	uint32_t u32Buf[64];
+	uint16_t u16Buf[128];
+	uint8_t  u8Buf[256];
+} APP_UCSI_MESSAGE;
+
+typedef struct {                          // Offset   Size (bits/bytes)
+	_RO APP_UCSI_VERSION version;         //  0         16 / 2
+	    uint16_t       reserved;          //  2         16 / 2
+	_RO APP_UCSI_CCI CCI;                 //  4         32 / 4
+	_WO APP_UCSI_CONTROL ctrl;            //  8         64 / 8
+	_RO APP_UCSI_MESSAGE msgIn;           //  16      2048 / 256
+	_WO APP_UCSI_MESSAGE msgOut;          //  288     2048 / 256
+} F_UCSI_MAILBOX;
+
+typedef enum {
+	UCSI_MBOX_OFST_VERSION = 0,
+	__UCSI_MBOX_OFST_RES   = 2,
+	UCSI_MBOX_OFST_CCI     = 4,
+	UCSI_MBOX_OFST_CONTROL = 8,
+	UCSI_MBOX_OFST_MSGIN   = 16,
+	UCSI_MBOX_OFST_MSGOUT  = 288,
+} F_UCSI_MAILBOX_ITEMS;
+#endif
 
 typedef enum {
 	PD_DEVICE_ID_CCGx = 1,
 	PD_DEVICE_ID_TIx = 2,
-	PD_DEVICE_ID_NULL = 3,
+	PD_DEVICE_ID_ITEx = 3,
+	PD_DEVICE_ID_RTKx = 4,
+	PD_DEVICE_ID_NULL = 5,
 } PD_DEVICE_ID;
 
 #pragma pack(pop)
@@ -135,6 +164,14 @@ void app_ucsi_writeHpiMailbox (uint8_t chipID);
 void app_ucsi_dummy_readHpiMailbox (uint8_t chipID);
 /* ucsi tunnel error read hpi mail box */
 void app_ucsi_error_readHpiMailbox (uint8_t chipID);
+/* ucsi tunnel read ite mail box */
+void app_ucsi_readIteMailbox (uint8_t chipID);
+/* ucsi tunnel write ite mail box */
+void app_ucsi_writeIteMailbox (uint8_t chipID);
+/* ucsi tunnel dummy read ite mail box */
+void app_ucsi_dummy_readIteMailbox (uint8_t chipID);
+/* ucsi tunnel error read ite mail box */
+void app_ucsi_error_readIteMailbox (uint8_t chipID);
 
 #endif // end of APP_UCSI_TUNNEL_H_
 

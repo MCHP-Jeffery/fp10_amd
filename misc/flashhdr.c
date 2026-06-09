@@ -3,9 +3,8 @@
  ******************************************************************************
  */
 
-
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include "board_config.h"
 #include "flashhdr.h"
 
@@ -27,23 +26,42 @@ __in_section(ecfw_info, static, var) struct ksc_img_hdr header = {
 	.platform_id = { 1 },
 };
 
+/**
+ * @brief Get the major version number of the firmware image.
+ *
+ * @return Major version number.
+ */
 inline uint8_t major_version(void)
 {
 	return header.version[0];
 }
 
+/**
+ * @brief Get the minor version number of the firmware image.
+ *
+ * @return Minor version number.
+ */
 inline uint8_t minor_version(void)
 {
 	return header.version[1];
 }
 
+/**
+ * @brief Get the patch ID of the firmware image.
+ *
+ * @return Patch ID number.
+ */
 inline uint8_t patch_id(void)
 {
 	return header.version[2];
 }
 
+/**
+ * @brief Get the QS build version of the firmware image.
+ *
+ * @return QS build version number.
+ */
 inline uint8_t qs_build_version(void)
 {
 	return header.version[3];
 }
-

@@ -7,9 +7,10 @@
 #include <assert.h>
 #include <string.h>
 #include <dev_utility.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "board_config.h"
 #include "i2c_hub.h"
+#include "debug_info.h"
 LOG_MODULE_REGISTER(dev_smtbty, CONFIG_EC_LOG_LEVEL);
 #ifndef BATTERY_I2C_PORT
 #define BATTERY_I2C_PORT I2C_0
@@ -17,7 +18,7 @@ LOG_MODULE_REGISTER(dev_smtbty, CONFIG_EC_LOG_LEVEL);
 static uint16_t _s_u16ReservedBtyCapacity = 0;
 
 DEV_SMTBTY_I2C_INTERFACE_ERROR_COUNT _s_smtbty_i2c_bus_errCount[5];
-DEV_SMTBTY_REG_ITEM * _s_platform_btyBufTable[MAX_BATTERY_SUPPORTED];
+DEV_SMTBTY_REG_ITEM * _s_platform_btyBufTable[MAX_BATTERY_SUPPORTED] = {NULL};
 /*--------------------------------------------------------------------------*/
 /*                                                                          */
 /*            Ratio -------------++  +----- 1: Reserved for PEC             */
@@ -68,7 +69,7 @@ static DEV_SMTBTY_REG_ITEM _s_battery0[] = {
 	{DEV_SMTBTY_REG_ManufactureDate         ,  { 2, {0} },  60000 ,       0,  {c8bit(0100, 0000)} },  // 0x1B - Manufacture date
 	{DEV_SMTBTY_REG_SerialNumber            ,  { 2, {0} },  60000 ,       0,  {c8bit(0100, 0000)} },  // 0x1C - Serial number
 	{DEV_SMTBTY_REG_ManufacturerName        ,  {32, {0} },  3600000,      0,  {c8bit(0100, 0000)} },  // 0x20 - Manufacturer name
-	{DEV_SMTBTY_REG_DeviceName              ,  {9,  {0} },  3600000,      0,  {c8bit(0100, 0000)} },  // 0x21 - Device name
+	{DEV_SMTBTY_REG_DeviceName              ,  {10, {0} },  3600000,      0,  {c8bit(0100, 0000)} },  // 0x21 - Device name
 	{DEV_SMTBTY_REG_DeviceChemistry         ,  {16, {0} },  3600000,      0,  {c8bit(0100, 0000)} },  // 0x22 - Device chemistry (4 character string)
 	{DEV_SMTBTY_REG_ManufacturerData        ,  {32, {0} },  3600000,      0,  {c8bit(0100, 0000)} },  // 0x23 - Manufacturer proprietary data
 	{DEV_SMTBTY_REG_OptionalMfgFunction5    ,  { 2, {0} },  0     ,       0,  {c8bit(0100, 0000)} },  // 0x2F -
@@ -80,17 +81,25 @@ static DEV_SMTBTY_REG_ITEM _s_battery0[] = {
 	{DEV_SMTBTY_REG_INVALID             ,  { 0, {0} },  0     ,       0,  {c8bit(0000, 0000)} },  // Ending
 
 };
-DEV_SMTBTY_REG_ITEM * _s_batBuf[MAX_BATTERY_SUPPORTED]= {
+DEV_SMTBTY_REG_ITEM * _s_batBuf[MAX_BATTERY_SUPPORTED] = {
 	_s_battery0,
 #if (MAX_BATTERY_SUPPORTED > 1)
-	_s_battery1,
+	NULL,
 #endif
 #if (MAX_BATTERY_SUPPORTED > 2)
-	_s_battery2,
+	NULL,
 #endif
-//	... ...
 };
 
+/**
+ * @brief Perform I2C register access for smart battery communication
+ * @param isRead True for read operation, false for write operation
+ * @param slaveAddr I2C slave address of the battery
+ * @param reg Register address to access
+ * @param pBuf Pointer to data buffer
+ * @param len Length of data to read/write
+ * @return True if operation succeeded, false otherwise
+ */
 static bool _dev_smtbty_regAccess(bool isRead, uint8_t slaveAddr, uint8_t reg, void * pBuf, uint32_t len)
 {
 	bool isSuccess = false;
@@ -154,10 +163,19 @@ static bool _dev_smtbty_regAccess(bool isRead, uint8_t slaveAddr, uint8_t reg, v
     }
 
 	_dev_smtbty_updateBusErrorCounter(slaveAddr, isSuccess);
+	if (!isSuccess) {
+		info_value_increase(INFO_I2C_SMTBAT, 1);
+	}
 
 	return isSuccess;
 }
 
+/**
+ * @brief Override cached battery data with reserved capacity adjustments
+ * @param btyId Battery identifier
+ * @param reg Register address being accessed
+ * @param pVal Pointer to value to be modified
+ */
 void _dev_smtbty_cacheDataOverride(uint8_t btyId, uint8_t reg, void * pVal)
 {
 	switch (reg) {
@@ -176,6 +194,13 @@ void _dev_smtbty_cacheDataOverride(uint8_t btyId, uint8_t reg, void * pVal)
 	}
 }
 
+/**
+ * @brief Get cached 32-bit integer value from battery register
+ * @param btyId Battery identifier
+ * @param reg Register address to read
+ * @param pVal Pointer to store the read value
+ * @return True if cache data is available, false otherwise
+ */
 bool dev_smtbty_i32CacheGet(uint8_t btyId, uint8_t reg, void * pVal)
 {
 	uint32_t u32Val = 0;
@@ -185,21 +210,20 @@ bool dev_smtbty_i32CacheGet(uint8_t btyId, uint8_t reg, void * pVal)
 	if (pBtyReg) {
 		width = pBtyReg->data.width;
 		if (pBtyReg->access.f.dataAvailable) {
-			if (k_mutex_lock(&pBtyReg->rwLock,K_NO_WAIT)==0) {
-				/* use the latest value */
-				switch (pBtyReg->data.width) {
-					case 1:  u32Val = (uint32_t)pBtyReg->data.value.u8[0];   break;
-					case 2:  u32Val = (uint32_t)pBtyReg->data.value.u16[0];  break;
-					case 4:  u32Val = pBtyReg->data.value.u32;               break;
-					default:                                                 break;
-				}
-				if (pBtyReg->access.f.dataAvailable) {
-					isCacheAvailable = true;
-				} else {
-					u32Val = 0;
-				}
-				k_mutex_unlock(&pBtyReg->rwLock);
+			k_mutex_lock(&pBtyReg->rwLock,K_FOREVER);
+			/* use the latest value */
+			switch (pBtyReg->data.width) {
+				case 1:  u32Val = (uint32_t)pBtyReg->data.value.u8[0];   break;
+				case 2:  u32Val = (uint32_t)pBtyReg->data.value.u16[0];  break;
+				case 4:  u32Val = pBtyReg->data.value.u32;               break;
+				default:                                                 break;
 			}
+			if (pBtyReg->access.f.dataAvailable) {
+				isCacheAvailable = true;
+			} else {
+				u32Val = 0;
+			}
+			k_mutex_unlock(&pBtyReg->rwLock);
 		}
 	}
 
@@ -225,6 +249,14 @@ bool dev_smtbty_i32CacheGet(uint8_t btyId, uint8_t reg, void * pVal)
 	return false;
 }
 
+/**
+ * @brief Get cached block data from battery register
+ * @param btyId Battery identifier
+ * @param reg Register address to read
+ * @param pBuf Pointer to buffer to store the data
+ * @param size Size of buffer in bytes
+ * @return True if cache data is available, false otherwise
+ */
 bool dev_smtbty_blockCacheGet(uint8_t btyId, uint8_t reg, void * pBuf, uint8_t size)
 {
 	if (!pBuf)
@@ -234,16 +266,15 @@ bool dev_smtbty_blockCacheGet(uint8_t btyId, uint8_t reg, void * pBuf, uint8_t s
 	uint8_t copyLength = 0;
  	DEV_SMTBTY_REG_ITEM * pBtyReg = dev_smtbty_findRegItem(btyId, reg);
 	if (pBtyReg && pBtyReg->access.f.dataAvailable) {
-		if (k_mutex_lock(&pBtyReg->rwLock,K_NO_WAIT)==0) {
-			if (pBtyReg->access.f.dataAvailable) {
-				copyLength = (size < pBtyReg->data.width) ? size : (pBtyReg->data.width);
-				if (copyLength)
-					memcpy (pBuf, pBtyReg->data.value.pBuf, copyLength);
+		k_mutex_lock(&pBtyReg->rwLock,K_FOREVER);
+		if (pBtyReg->access.f.dataAvailable) {
+			copyLength = (size < pBtyReg->data.width) ? size : (pBtyReg->data.width);
+			if (copyLength)
+				memcpy (pBuf, pBtyReg->data.value.pBuf, copyLength);
 
-				isCacheAvailable = true;
-			}
-			k_mutex_unlock(&pBtyReg->rwLock);
+			isCacheAvailable = true;
 		}
+		k_mutex_unlock(&pBtyReg->rwLock);
 	}
 
 	if (pBuf && copyLength && isCacheAvailable) {
@@ -253,6 +284,13 @@ bool dev_smtbty_blockCacheGet(uint8_t btyId, uint8_t reg, void * pBuf, uint8_t s
 	return false;
 }
 
+/**
+ * @brief Read 32-bit integer value from battery register
+ * @param btyId Battery identifier
+ * @param reg Register address to read
+ * @param pVal Pointer to store the read value
+ * @return True if read succeeded, false otherwise
+ */
 bool dev_smtbty_i32Read(uint8_t btyId, uint8_t reg, void * pVal)
 {
 	assert (btyId < MAX_BATTERY_SUPPORTED);
@@ -267,6 +305,13 @@ bool dev_smtbty_i32Read(uint8_t btyId, uint8_t reg, void * pVal)
 	return isSuccess;
 }
 
+/**
+ * @brief Write 32-bit integer value to battery register
+ * @param btyId Battery identifier
+ * @param reg Register address to write
+ * @param val Value to write
+ * @return True if write succeeded, false otherwise
+ */
 bool dev_smtbty_i32Write(uint8_t btyId, uint8_t reg, int32_t val)
 {
 	assert (btyId < MAX_BATTERY_SUPPORTED);
@@ -297,6 +342,14 @@ bool dev_smtbty_i32Write(uint8_t btyId, uint8_t reg, int32_t val)
 	return isSuccess;
 }
 
+/**
+ * @brief Read block data from battery register
+ * @param btyId Battery identifier
+ * @param reg Register address to read
+ * @param pVal Pointer to buffer to store the data
+ * @param size Size of buffer in bytes
+ * @return True if read succeeded, false otherwise
+ */
 bool dev_smtbty_blockRead(uint8_t btyId, uint8_t reg, void * pVal, uint8_t size)
 {
 	assert (btyId < MAX_BATTERY_SUPPORTED);
@@ -314,6 +367,13 @@ bool dev_smtbty_blockRead(uint8_t btyId, uint8_t reg, void * pVal, uint8_t size)
 	return isSuccess;
 }
 
+/**
+ * @brief Automatically read battery register and update cache
+ * @param pItem Pointer to register item structure
+ * @param port I2C port number
+ * @param slaveAddr I2C slave address
+ * @return True if data is available, false otherwise
+ */
 bool dev_smtbty_autoRead(DEV_SMTBTY_REG_ITEM * pItem, uint8_t port, uint8_t slaveAddr)
 {
 	if (!pItem)
@@ -355,6 +415,11 @@ bool dev_smtbty_autoRead(DEV_SMTBTY_REG_ITEM * pItem, uint8_t port, uint8_t slav
 	return pItem->access.f.dataAvailable;
 }
 
+/**
+ * @brief Update I2C bus error counter for a slave device
+ * @param slaveAddr I2C slave address
+ * @param wasSuccess True if last operation succeeded, false otherwise
+ */
 void _dev_smtbty_updateBusErrorCounter(uint8_t slaveAddr, bool wasSuccess)
 {
 	if (slaveAddr) {
@@ -378,6 +443,10 @@ void _dev_smtbty_updateBusErrorCounter(uint8_t slaveAddr, bool wasSuccess)
 	}
 }
 
+/**
+ * @brief Reset I2C bus error counter for a slave device
+ * @param slaveAddr I2C slave address
+ */
 void dev_smtbty_resetBusErrorCounter(uint8_t slaveAddr)
 {
 	if (slaveAddr) {
@@ -390,6 +459,11 @@ void dev_smtbty_resetBusErrorCounter(uint8_t slaveAddr)
 	}
 }
 
+/**
+ * @brief Get continuous error count for a slave device
+ * @param slaveAddr I2C slave address
+ * @return Continuous error count, or 0xFFFFFFFF if device not found
+ */
 uint32_t dev_smtbty_getContinuousErrorNum(uint8_t slaveAddr)
 {
 	if (slaveAddr) {
@@ -403,6 +477,12 @@ uint32_t dev_smtbty_getContinuousErrorNum(uint8_t slaveAddr)
 	return 0xFFFFFFFF;
 }
 
+/**
+ * @brief Find register item structure for a battery register
+ * @param btyId Battery identifier
+ * @param reg Register address to find
+ * @return Pointer to register item, or NULL if not found
+ */
 DEV_SMTBTY_REG_ITEM * dev_smtbty_findRegItem(uint8_t btyId, uint8_t reg)
 {
 	if (btyId >= MAX_BATTERY_SUPPORTED || reg == DEV_SMTBTY_REG_INVALID)
@@ -423,15 +503,20 @@ DEV_SMTBTY_REG_ITEM * dev_smtbty_findRegItem(uint8_t btyId, uint8_t reg)
 	return NULL;
 }
 
+/**
+ * @brief Set reserved battery capacity value
+ * @param u16Rsvd Reserved capacity in mAh
+ */
 void dev_smtbty_setRsvdBtyCapacity( uint16_t u16Rsvd )
 {
 	_s_u16ReservedBtyCapacity = u16Rsvd;
 }
 
+/**
+ * @brief Get reserved battery capacity value
+ * @return Reserved capacity in mAh
+ */
 uint16_t dev_smtbty_getRsvdBtyCapacity( void )
 {
 	return _s_u16ReservedBtyCapacity;
 }
-
-
-

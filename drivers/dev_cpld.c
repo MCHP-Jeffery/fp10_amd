@@ -2,7 +2,7 @@
  * Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
  ******************************************************************************
  */
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "i2c_hub.h"
 #include "dev_cpld.h"
 #include "board_config.h"
@@ -20,9 +20,13 @@ LOG_MODULE_REGISTER(cpld, CONFIG_CPLD_LOG_LEVEL);
 #define DEV_CPLD_MEM_VR_TURNOFF   0x61   // Send this command to turn off CPLD MEM VR
 #define DEV_CPLD_MEM_VR_CHECKING  0x62   // Send this command to know CPLD MEM VR status; ACK = On, NACK = Off
 
+/**
+ * @brief Scan CPLD I2C addresses in range 0x5F to 0x63
+ * @return Number of devices that responded with ACK
+ */
 uint8_t dev_cpld_scan_i2c(void)
 {
-	uint32_t ret = 0;
+	uint32_t ret;
 	uint8_t counter = 0;
 	for (uint8_t i = 0x5F; i <= 0x63; i++) {
 		ret = i2c_hub_write(CPLD_I2C_PORT, NULL, 0, i);
@@ -36,6 +40,9 @@ uint8_t dev_cpld_scan_i2c(void)
 	return counter;
 }
 
+/**
+ * @brief Turn on CPLD Memory VR
+ */
 bool dev_cpld_turnOn_MemVR (void)
 {
 	//
@@ -67,7 +74,7 @@ bool dev_cpld_turnOff_MemVR (void)
 	//
 	// This is only required by LPDDR5 of Lilac RevB
 	//
-	uint32_t ret =0 ;
+	uint32_t ret = 0;
 	uint8_t retry = 10;
 
     while (retry) {
@@ -84,6 +91,10 @@ bool dev_cpld_turnOff_MemVR (void)
 	return ret;
 }
 
+/**
+ * @brief Scan entire I2C bus for devices (addresses 0x00 to 0x7F)
+ * @return Number of devices that responded with ACK
+ */
 uint8_t dev_cpld_scan_i2c_bus(void)
 {
 	uint32_t ret = 0;

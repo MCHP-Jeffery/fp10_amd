@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <assert.h>
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 
 #ifndef U_RRQ_MAX_QUEUE_NUM
 #define U_RRQ_MAX_QUEUE_NUM   10
@@ -51,12 +51,25 @@ static void _dumpFifoContent (U_RRQ_HANDLER * pCfg, uint32_t startIdx, uint32_t 
 }
 #endif
 
+/**
+ * @brief Initialize the RRQ module
+ *
+ * Clears all queue configurations and sets the module initialization flag.
+ */
 void u_rrq_init()
 {
 	memset(_s_rrqCfg, 0, sizeof(_s_rrqCfg));
 	_s_moduleInitFlag = true;
 }
 
+/**
+ * @brief Setup a new ring queue
+ *
+ * @param pBuf Pointer to the buffer to use for the queue
+ * @param length Length of the buffer in bytes
+ * @param overrideOnFull If true, override oldest data when full; if false, discard new data
+ * @return Queue ID on success, U_RRQ_INVALID_RRQ_ID on failure
+ */
 uint8_t u_rrq_setup(void * pBuf, uint32_t length, bool overrideOnFull)
 {
 	assert (_s_moduleInitFlag);
@@ -73,6 +86,9 @@ uint8_t u_rrq_setup(void * pBuf, uint32_t length, bool overrideOnFull)
 			pCfg->pBuf = pBuf;
 			pCfg->bufLen = length;
 			pCfg->overrideOnFull = overrideOnFull;
+
+			k_mutex_init(&pCfg->sLockProducer);
+			k_mutex_init(&pCfg->sLockConsumer);
 
 			return rrqId;
 		}
@@ -118,8 +134,9 @@ uint32_t u_rrq_put(uint8_t rrqId, void * pBuf, uint32_t length)
 
 	U_RRQ_HANDLER * pCfg = &_s_rrqCfg[rrqId];
 	uint8_t * pData = (uint8_t *)pBuf;
-
-	k_mutex_lock(&pCfg->sLockProducer, K_FOREVER);
+	if (!k_is_in_isr()) {
+		k_mutex_lock(&pCfg->sLockProducer, K_FOREVER);
+	}
 
 	// do the loop until putBytes == length or queue is full
 	uint32_t putBytes = 0;
@@ -135,8 +152,10 @@ uint32_t u_rrq_put(uint8_t rrqId, void * pBuf, uint32_t length)
 	}
 
 	if (pCfg->overrideOnFull && putBytes != length) {
-		k_mutex_lock(&pCfg->sLockConsumer, K_FOREVER);
-
+		
+		if (!k_is_in_isr()) {
+			k_mutex_lock(&pCfg->sLockConsumer, K_FOREVER);
+		}
 		while (putBytes < length) {
 			/* put one byte in a time */
 			pCfg->pBuf[ pCfg->head ] = pData[putBytes];
@@ -151,12 +170,15 @@ uint32_t u_rrq_put(uint8_t rrqId, void * pBuf, uint32_t length)
 			putBytes ++;
 		}
 
-		k_mutex_unlock(&pCfg->sLockConsumer);
+		if (!k_is_in_isr()) {
+			k_mutex_unlock(&pCfg->sLockConsumer);
+		}
 	}
 
 	pCfg->inputCounter += putBytes;
-
-	k_mutex_unlock(&pCfg->sLockProducer);
+	if (!k_is_in_isr()) {
+		k_mutex_unlock(&pCfg->sLockProducer);
+	}
 
 	return putBytes;
 }
@@ -174,10 +196,14 @@ uint32_t u_rrq_get(uint8_t rrqId, void * pBuf, uint32_t length)
 
 	/* Lock Producer first (for deadlock avoidance) */
 	if (pCfg->overrideOnFull) {
-		k_mutex_lock(&pCfg->sLockProducer, K_FOREVER);
+		if (!k_is_in_isr()) {
+			k_mutex_lock(&pCfg->sLockProducer, K_FOREVER);
+		}
 	}
-	k_mutex_lock(&pCfg->sLockConsumer, K_FOREVER);
 
+	if (!k_is_in_isr()) {
+		k_mutex_lock(&pCfg->sLockConsumer, K_FOREVER);
+	}
 	// do the loop until gutBytes == length or queue is empty
 	uint32_t getBytes = 0;
 	while (getBytes < length && pCfg->head != pCfg->tail) {
@@ -192,10 +218,13 @@ uint32_t u_rrq_get(uint8_t rrqId, void * pBuf, uint32_t length)
 	}
 
 	pCfg->outputCounter += getBytes;
-
-	k_mutex_unlock(&pCfg->sLockConsumer);
+	if (!k_is_in_isr()) {
+		k_mutex_unlock(&pCfg->sLockConsumer);
+	}
 	if (pCfg->overrideOnFull) {
-		k_mutex_unlock(&pCfg->sLockProducer);
+		if (!k_is_in_isr()) {
+			k_mutex_unlock(&pCfg->sLockProducer);
+		}
 	}
 
 	return getBytes;
@@ -240,6 +269,12 @@ uint32_t u_rrq_read(uint8_t rrqId, void * pBuf, uint32_t length)
 	return readBytes;
 }
 
+/**
+ * @brief Get the current head index of the queue
+ *
+ * @param rrqId Queue ID
+ * @return Current head index
+ */
 uint32_t u_rrq_getHeadIdx(uint8_t rrqId)
 {
 	assert (rrqId < U_RRQ_MAX_QUEUE_NUM);
@@ -248,6 +283,12 @@ uint32_t u_rrq_getHeadIdx(uint8_t rrqId)
 	return pCfg->head;
 }
 
+/**
+ * @brief Get the current tail index of the queue
+ *
+ * @param rrqId Queue ID
+ * @return Current tail index
+ */
 uint32_t u_rrq_getTailIdx(uint8_t rrqId)
 {
 	assert (rrqId < U_RRQ_MAX_QUEUE_NUM);
@@ -552,6 +593,12 @@ __rrq_package_get_exit:
 	return getBytes;
 }
 
+/**
+ * @brief Check if the queue is empty
+ *
+ * @param rrqId Queue ID
+ * @return true if queue is empty, false otherwise
+ */
 bool u_rrq_isEmpty(uint8_t rrqId)
 {
 	U_RRQ_HANDLER * pCfg = &_s_rrqCfg[rrqId];
@@ -559,6 +606,12 @@ bool u_rrq_isEmpty(uint8_t rrqId)
 	return (pCfg->head == pCfg->tail) ? true : false;
 }
 
+/**
+ * @brief Check if the queue is full
+ *
+ * @param rrqId Queue ID
+ * @return true if queue is full, false otherwise
+ */
 bool u_rrq_isFull(uint8_t rrqId)
 {
 	U_RRQ_HANDLER * pCfg = &_s_rrqCfg[rrqId];
@@ -566,6 +619,12 @@ bool u_rrq_isFull(uint8_t rrqId)
 	return ((pCfg->head + 1) % pCfg->bufLen == pCfg->tail) ? true : false;
 }
 
+/**
+ * @brief Get the number of bytes currently in the queue
+ *
+ * @param rrqId Queue ID
+ * @return Number of bytes in the queue
+ */
 uint32_t u_rrq_bytesInQueue(uint8_t rrqId)
 {
 	U_RRQ_HANDLER * pCfg = &_s_rrqCfg[rrqId];
@@ -586,4 +645,3 @@ uint32_t u_rrq_bytesInQueue(uint8_t rrqId)
 	
 	return bytes;
 }
-

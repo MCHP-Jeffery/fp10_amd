@@ -4,17 +4,19 @@
  */
 
 #include <errno.h>
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <soc.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "periphmgmt.h"
 #include "app_btn.h"
 #include "board_config.h"
 #include "smchost.h"
 #include "board_init.h"
 #include "board_periph.h"
-#ifdef CONFIG_SLEEP
+#include "task_handler.h"
+
+#if CONFIG_SLEEP
 #include "board_sleep.h"
 #endif
 
@@ -35,11 +37,11 @@ uint8_t g_isThrottleApuInDcOnly = 1;
 uint8_t g_isThrottleApuInAcOnly = 0;
 /* task slp ready */
 uint8_t *task_periphSlpReady = NULL;
+uint16_t g_InputBufferIoExp0_flag = 0;
 
 /* ************************** *
  *     extern valuable        *
  * ************************** */
-extern uint16_t _s_InputBufferIoExp0_flag;
 extern periph_gpio_callback gpio_cb_list[];
 extern struct inputBuffer_info inputBuffer_lst[];
 extern uint16_t gpio_cb_list_len, inputBuffer_lst_len;
@@ -49,9 +51,8 @@ extern uint16_t gpio_cb_list_len, inputBuffer_lst_len;
  */
 void periph_setup_sem(void)
 {
-	if (task_periphSlpReady != NULL)
-		*task_periphSlpReady &= ~BIT(0);
-		
+	task_status_set(task_periphSlpReady, TASK_STASTUS_SLEEP_READY, 0);
+
 	k_sem_give(&gpio_debounce_lock);
 }
 
@@ -81,8 +82,13 @@ int periph_register_gpio_cb_vector(void)
 			return ret;
 		}
 
-		ret = gpio_interrupt_configure_pin(info->port_pin,
-								   GPIO_INT_EDGE_BOTH);
+		if (gpio_get_power(info->port_pin) == GPIO_CTRL_PWRG_OFF) {
+			ret = gpio_interrupt_configure_pin(info->port_pin, GPIO_INT_EDGE_BOTH);
+			ret = gpio_set_power(info->port_pin, GPIO_CTRL_PWRG_OFF);
+
+		} else {
+			ret = gpio_interrupt_configure_pin(info->port_pin, GPIO_INT_EDGE_BOTH);
+		}
 
 		if (ret) {
 			LOG_ERR("Failed to configure isr for %s", info->name);
@@ -95,10 +101,8 @@ int periph_register_gpio_cb_vector(void)
 /**
  * @brief Allow to register for gpio high/low events.
  *
- * @param port_id the gpio port identifier.
- * @param gpio_port the gpio port handle.
- * @param btn_pin the pin number.
- * @param btn_pin the function to be called when there is a button event.
+ * @param port_pin the gpio port and pin identifier.
+ * @param handler the function to be called when there is a button event.
  * @retval 0 if successful.
  */
 int periph_register_debounce_handler(uint32_t port_pin, pin_handler_t handler)
@@ -124,14 +128,20 @@ int periph_register_debounce_handler(uint32_t port_pin, pin_handler_t handler)
 	 * As native gpio high 8bites is from 0 to 6 (MEC1723/MEC1701), still can use it to separate native and ioexp
 	 * But for other EC, need to double confirm */
 	if (GPIO_isIoExpPin(port_pin)) {
+#if CONFIG_IO_EXPANDER
 		level = ioexp_get(inputBuffer_lst[i].port_pin);
+#else
+		level = 0;
+		LOG_ERR("Disable IOEXP, but debounce IOEXP pins");
+		return level;
+#endif
 	} else {
 		/* Update pin level from gpio pin status */
 		level = gpio_read_pin(inputBuffer_lst[i].port_pin);
 	}
 
 	if (level < 0) {
-		LOG_ERR("Failed to read pin_idx %d",i);
+		LOG_ERR("Failed to read pin_idx %d", i);
 		return level;
 	}
 
@@ -143,7 +153,7 @@ int periph_register_debounce_handler(uint32_t port_pin, pin_handler_t handler)
 /**
  * @brief Call the debouncer handler after debounce
  *
- * @param pin_idx: the gpio port index.
+ * @param pin_idx the gpio port index.
  */
 static void notify_debounce_handlers(uint8_t pin_idx)
 {
@@ -153,7 +163,13 @@ static void notify_debounce_handlers(uint8_t pin_idx)
 	 * As native gpio high 8bites is from 0 to 6 (MEC1723/MEC1701), still can use it to separate native and ioexp
 	 * But for other EC, need to double confirm */
 	if (GPIO_isIoExpPin(inputBuffer_lst[pin_idx].port_pin)) {
+#if CONFIG_IO_EXPANDER
 		level = ioexp_get(inputBuffer_lst[pin_idx].port_pin);
+#else
+		level = 0;
+		LOG_ERR("Disable IOEXP, but debounce IOEXP pins");
+		return;
+#endif
 	} else {
 		level = gpio_read_pin(inputBuffer_lst[pin_idx].port_pin);
 	}
@@ -224,7 +240,7 @@ bool is_debouncing(void)
  *
  * @param p1 pointer to additional task-specific data.
  * @param p2 pointer to additional task-specific data.
- * @param p2 pointer to additional task-specific data.
+ * @param p3 pointer to additional task-specific data.
  *
  */
 void periph_thread(void *p1, void *p2, void *p3)
@@ -235,8 +251,7 @@ void periph_thread(void *p1, void *p2, void *p3)
 	task_periphSlpReady = (uint8_t *)p2;
 
 	/* Can enter sleep before first circle */
-	if (task_periphSlpReady != NULL)
-		*task_periphSlpReady |= BIT(0);
+	task_status_set(task_periphSlpReady, TASK_STASTUS_SLEEP_READY, 1);
 
 	ret = board_periph_init();
 	if (ret) {
@@ -252,8 +267,11 @@ void periph_thread(void *p1, void *p2, void *p3)
 		/* Wait until ISR occurs to start debouncing */
 		k_sem_take(&gpio_debounce_lock, K_FOREVER);
 
+		if (task_periphSlpReady != NULL)
+			*task_periphSlpReady &= ~BIT(0);
+
 		/* Handle IO expender */
-		if(_s_InputBufferIoExp0_flag) {
+		if (g_InputBufferIoExp0_flag) {
 			board_periph_IoExp_IntDispatcher();
 		}
 
@@ -263,7 +281,6 @@ void periph_thread(void *p1, void *p2, void *p3)
 			debounce_pins();
 		} while (is_debouncing());
 
-		if (task_periphSlpReady != NULL)
-			*task_periphSlpReady |= BIT(0);
+		task_status_set(task_periphSlpReady, TASK_STASTUS_SLEEP_READY, 1);
 	}
 }

@@ -428,6 +428,10 @@ sub calcPinDefinition()
 			$IO_EXP_INIT_REG{$chipName}->{POR_VAL} |= (0x01 << $pinNum);
 		}
 		
+		if ( ($thisPin->{INT_EN} =~ /YES/i )) {
+			$IO_EXP_INIT_REG{$chipName}->{INT_MASK} |= (0x01 << $pinNum);
+		}
+
 		$IO_EXP_INIT_REG{$chipName}->{HELPER_INFO} .= sprintf(" * IO_%02d  %-25s  %-2s       %s        %s\n", $pinNum, $pinName, $thisPin->{BUF_TYPE}, $thisPin->{POR_SETTING}, $thisPin->{DESCRIPTION});
 		$IO_EXP_INIT_REG{$chipName}->{ECNAME_INFO} .= sprintf("                  // Bit[%d] - P%d.%d  %-25s  %-2s    %s    %s\n", $pinNum % 8, $pinNum / 8, $pinNum % 8, $pinName, $thisPin->{BUF_TYPE}, $thisPin->{POR_SETTING}, $thisPin->{DESCRIPTION});
 	}
@@ -606,6 +610,7 @@ sub autoGenHeaderFile()
 			$fileBuf .= sprintf "#define IOEXP_MASK_O___%-25s   (0x%08Xul)  // %s\n", $key,  $maskTable->{OUTPUT_MASK}, &_Int2b32String($maskTable->{OUTPUT_MASK});
 			$fileBuf .= sprintf "#define IOEXP_MASK_OD__%-25s   (0x%08Xul)  // %s\n", $key,  $maskTable->{OD_MASK}, &_Int2b32String($maskTable->{OD_MASK});
 			$fileBuf .= sprintf "#define IOEXP_MASK_POR_%-25s   (0x%08Xul)  // %s\n", $key,  $maskTable->{POR_VAL}, &_Int2b32String($maskTable->{POR_VAL});
+			$fileBuf .= sprintf "#define IOEXP_MASK_INT_%-25s   (0x%08Xul)  // %s\n", $key,  $maskTable->{INT_MASK}, &_Int2b32String($maskTable->{INT_MASK});
 			$fileBuf .= sprintf "#define IOEXP_I2C_PORT_%-25s   (I2C_%d)         //    Port: I2C_%d\n", $key,  $maskTable->{I2C_PORT}, $maskTable->{I2C_PORT};
 			$fileBuf .= sprintf "#define IOEXP_I2C_ADDR_%-25s   (0x%02X)          // SlvAddr: (0x%02X << 1), 8-bit: 0x%02X\n", $key,  $maskTable->{SLAVE_ADDR}, $maskTable->{SLAVE_ADDR}, $maskTable->{SLAVE_ADDR} << 1;
 			$fileBuf .= "\n";

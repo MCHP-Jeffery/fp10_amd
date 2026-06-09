@@ -3,15 +3,13 @@
  ******************************************************************************
  */
 
-#include <zephyr.h>
-#include <device.h>
-#include <sys/types.h>
-#include <sys/byteorder.h>
-#include <shell/shell.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/shell/shell.h>
 #include <stdlib.h>
 #include "espi_hub.h"
 #include "espioob_mngr.h"
-#ifdef CONFIG_ESPI_SAF
+#if CONFIG_ESPI_SAF
 #include "saf_config.h"
 #endif
 #include "system.h"
@@ -22,7 +20,24 @@
 #include "scicodes.h"
 #include "errcodes.h"
 #include "amd_crb_drivers_spiFlash.h"
+#include <zephyr/drivers/flash.h>
 
+struct args_index {
+	uint8_t device;
+	uint8_t offset;
+	uint8_t length;
+	uint8_t data;
+	uint8_t pattern;
+};
+
+static const struct args_index args_indx = {
+	.offset = 1,
+	.length = 2,
+	.data = 2,
+	.pattern = 3,
+};
+
+#if 0
 /**
  *  SFDP parameter header structure
  */
@@ -67,20 +82,9 @@ typedef struct
 
 static flash_opcode_t g_flash_opcode[2] = {0x0u};
 
-struct args_index {
-	uint8_t device;
-	uint8_t offset;
-	uint8_t length;
-	uint8_t data;
-	uint8_t pattern;
-};
 
-static const struct args_index args_indx = {
-	.offset = 1,
-	.length = 2,
-	.data = 2,
-	.pattern = 3,
-};
+
+
 
 inline static void erase_opcode_set(flash_opcode_t *op, uint8_t *pBase)
 {
@@ -97,7 +101,7 @@ inline static void erase_opcode_set(flash_opcode_t *op, uint8_t *pBase)
         op->erase_64kb = pBase[1];
     }
 }
-
+#if 0
 /**
  * @brief     advance read the SFDP table
  * @param[in]
@@ -341,13 +345,26 @@ static int cmd_sdf(const struct shell *shell, size_t argc, char **argv)
 
     return 0;
 }
+#endif
+#endif
+
+/**
+ * @brief Shell command handler to read data from SPI flash
+ *
+ * @param shell Pointer to shell instance
+ * @param argc Argument count
+ * @param argv Argument vector containing offset and length
+ * @return 0 on success
+ */
 static int cmd_read(const struct shell *shell, size_t argc, char **argv)
 {
 	size_t addr;
 	size_t len;
 	size_t pending;
 	size_t upto;
-
+        const struct device *extflash_dev;
+	extflash_dev =  DEVICE_DT_GET(EXT_FLASH);
+	
 	addr = strtoul(argv[args_indx.offset], NULL, 0);
 	len = strtoul(argv[args_indx.length], NULL, 0);
 
@@ -359,7 +376,8 @@ static int cmd_read(const struct shell *shell, size_t argc, char **argv)
 		uint8_t data[SHELL_HEXDUMP_BYTES_IN_LINE];
 
 		pending = MIN(len - upto, SHELL_HEXDUMP_BYTES_IN_LINE);
-	        amd_crb_drivers_sFlashRead(0, addr,pending,data);
+		flash_read(extflash_dev ,addr,data,pending);
+	      //  amd_crb_drivers_sFlashRead(0, addr,pending,data);
 
 		shell_hexdump_line(shell, addr, data, pending);
 		addr += pending;
@@ -368,7 +386,7 @@ static int cmd_read(const struct shell *shell, size_t argc, char **argv)
 	shell_print(shell, "");
 	return 0;
 }
-
+#if 0
 static int cmd_getid(const struct shell *shell, size_t argc, char **argv)
 {
 
@@ -394,7 +412,7 @@ static int cmd_setsaf(const struct shell *shell, size_t argc, char **argv)
  	amd_crb_drivers_GetStatus2(0,0,1,rxBuffer);
 	shell_print(shell, "get status2 Line mode");
 	shell_hexdump_line(shell, 0, rxBuffer, 1);
-#ifdef CONFIG_ESPI_SAF
+#if CONFIG_ESPI_SAF
 	int ret = initialize_saf_bridge();
 	shell_print(shell, "initialize_saf_bridge return ret= %d",  ret);
 #endif
@@ -403,15 +421,7 @@ static int cmd_setsaf(const struct shell *shell, size_t argc, char **argv)
 }
 
 
-static int cmd_getUqid(const struct shell *shell, size_t argc, char **argv)
-{
 
-	uint8_t rxBuffer[32];
-	amd_crb_drivers_sUniqId(0,0,16,rxBuffer);
-	shell_hexdump_line(shell, 0, rxBuffer, 16);
-	
-	return 0;
-}
 
 static int cmd_getmod(const struct shell *shell, size_t argc, char **argv)
 {
@@ -542,20 +552,40 @@ static int cmd_set4linemod(const struct shell *shell, size_t argc, char **argv)
 	return 0;
 }
 
+#endif
 
+/**
+ * @brief Shell command handler to get flash unique ID via JEDEC read
+ *
+ * @param shell Pointer to shell instance
+ * @param argc Argument count
+ * @param argv Argument vector
+ * @return 0 on success
+ */
+static int cmd_getUqid(const struct shell *shell, size_t argc, char **argv)
+{
+        const struct device *extflash_dev;
+	uint8_t rxBuffer[32];
+	extflash_dev =  DEVICE_DT_GET(EXT_FLASH);
+	flash_read_jedec_id(extflash_dev ,rxBuffer);
+	//amd_crb_drivers_sUniqId(0,0,3,rxBuffer);
+	shell_hexdump_line(shell, 0, rxBuffer, 3);
+	
+	return 0;
+}
 
 SHELL_STATIC_SUBCMD_SET_CREATE(spiflash_cmds,
 	SHELL_CMD_ARG(read, NULL, "<offset> <length>", cmd_read, 3, 0),
-	SHELL_CMD_ARG(saf_read, NULL, "<offset> <length>", cmd_saf_read, 3, 0),
-	SHELL_CMD_ARG(saf_erase, NULL, "<offset> <length>", cmd_saf_erase, 3, 0),
-	SHELL_CMD(getid, NULL, NULL, cmd_getid),
-	SHELL_CMD(getsdf, NULL, NULL, cmd_sdf),
+	//SHELL_CMD_ARG(saf_read, NULL, "<offset> <length>", cmd_saf_read, 3, 0),
+	//SHELL_CMD_ARG(saf_erase, NULL, "<offset> <length>", cmd_saf_erase, 3, 0),
+	//SHELL_CMD(getid, NULL, NULL, cmd_getid),
+	//SHELL_CMD(getsdf, NULL, NULL, cmd_sdf),
         SHELL_CMD(getuqid, NULL, NULL, cmd_getUqid),
-	SHELL_CMD(getmod, NULL, NULL, cmd_getmod),
-	SHELL_CMD(getstatus, NULL, NULL, cmd_getstatus),
-	SHELL_CMD(setact, NULL, NULL, cmd_setact),
-	SHELL_CMD(set4linemod, NULL, NULL, cmd_set4linemod),
-	SHELL_CMD(setsaf, NULL, NULL, cmd_setsaf),
+	//SHELL_CMD(getmod, NULL, NULL, cmd_getmod),
+	//SHELL_CMD(getstatus, NULL, NULL, cmd_getstatus),
+	//SHELL_CMD(setact, NULL, NULL, cmd_setact),
+	//SHELL_CMD(set4linemod, NULL, NULL, cmd_set4linemod),
+	//SHELL_CMD(setsaf, NULL, NULL, cmd_setsaf),
 	SHELL_SUBCMD_SET_END
 );
 

@@ -7,7 +7,7 @@
 #ifndef SCAN_MATRIX_KB_H
 #define SCAN_MATRIX_KB_H
 
-#ifdef CONFIG_EARLY_KEY_SEQUENCE_DETECTION
+#if CONFIG_EARLY_KEY_SEQUENCE_DETECTION
 #include "kbs_boot_keyseq.h"
 #endif
 
@@ -85,7 +85,7 @@ bool kbs_is_hotkey_detected(void);
  **/
 void kbs_generate_key_win_slide(void);
 
-#ifdef CONFIG_EARLY_KEY_SEQUENCE_DETECTION
+#if CONFIG_EARLY_KEY_SEQUENCE_DETECTION
 /**
  * @brief Check if any of supported hot key sequences was held at boot.
  *
@@ -120,7 +120,7 @@ int kbs_keyseq_define(uint8_t modifiers, uint8_t key,
 int kbs_keyseq_register(enum kbs_keyseq_type index,
 			kbs_key_seq_detected callback);
 
-#endif /* #ifdef CONFIG_EARLY_KEY_SEQUENCE_DETECTION */
+#endif /* CONFIG_EARLY_KEY_SEQUENCE_DETECTION */
 
 #endif /* SCAN_MATRIX_KB */
 

@@ -3,15 +3,15 @@
  ******************************************************************************
  */
 
-
 #include "dbgRw.h"
-#include <power/reboot.h>
+#include <zephyr/sys/reboot.h>
 #include "gpio_ec.h"
 #include "board_config.h"
-#include <logging/log.h>
-#include "mchp_vci.h"
-#include "app_vci.h"
-#include "mec172x_pin.h"
+#include <zephyr/logging/log.h>
+#include "f_bram.h"
+#if CONFIG_FAN_RPM_CONTROL
+#include "app_fanRpmCtrl.h"
+#endif
 
 #define __DBGRW_SWAP_U16(x)  ((((x) & 0xFF) << 8) | (((x) & 0xFF00) >> 8))
 #define __DBGRW_SWAP_U32(x)  (__DBGRW_SWAP_U16((((x) >> 16) & 0xFFFF)) | (__DBGRW_SWAP_U16((x) & 0xFFFF)<< 16))
@@ -78,6 +78,11 @@ static DBGRW_ONE_ITEM _s_dbgItems[DBGRW_MAX_ITEM_NUM];
  *         >> System Tick current Value (SysTick->VAL) <<
  *****************************************************************/
 
+/**
+ * @brief Handle debug read/write control register write operation
+ *
+ * @param u8Ctrl Control byte value written to the debug control register
+ */
 void _dbgRw_onCtrlWrite(uint8_t u8Ctrl)
 {
 	_s_dbgCtrl.u8Ctrl = u8Ctrl;
@@ -101,13 +106,42 @@ void _dbgRw_onCtrlWrite(uint8_t u8Ctrl)
 	} else {
 		if (_s_dbgCtrl.b.EcReg.EcReset == 0x22) {
 			/* G3 system reset Bios ROM */
+#if CONFIG_FAN_RPM_CONTROL
+			app_fan_ctrl_sys_disable();
+#endif
+#if defined(BRD_MDS_DORNE) || defined(BRD_MDS_AERIS)
+			gpio_write_pin(EC_SLP_S5_N, 0);
+			k_busy_wait(20000);
+			gpio_write_pin(EC_SLP_S3_S0A3_N, 0);
+#else
 			gpio_write_pin(EC_SLP_S5_N, 0);
 			gpio_write_pin(EC_SLP_S3_S0A3_N, 0);
-			gpio_write_pin(PM_RSMRST, 0);
+#endif
+
+#ifdef EC_S0_LED
+			gpio_write_pin(EC_S0_LED, 0);
+#endif
+#ifdef ex_EP_SB_TSI_ESP32n_EC_SEL
+			ioexp_set(ex_EP_SB_TSI_ESP32n_EC_SEL, 0);
+#endif
+			gpio_write_pin(RSMRST_N, 0);
 			k_busy_wait(10000);
-			gpio_write_pin(EC_18ALW_EN, 0);
-			k_busy_wait(10000);
-			gpio_write_pin(EC_ALW_EN, 0);
+#ifdef EC_USB32_RD_EN
+			gpio_write_pin(EC_USB32_RD_EN, 0);
+#endif
+#ifdef EC_USB32_RD_RST_N
+			gpio_write_pin(EC_USB32_RD_RST_N, 0);
+#endif
+#ifdef ex_EP_SENSOR_3V3_PWREN
+			ioexp_set(ex_EP_SENSOR_3V3_PWREN, 0);
+#endif
+
+			gpio_write_pin(EC_1V8_S5_EN, 0);
+
+			k_busy_wait(20000);
+
+			gpio_write_pin(EC_S5_PWREN, 0);
+			f_bram_setSig(F_BRAM_FLASH_BIOS_WDT_BOOT_SIGNATURE);
 			k_busy_wait(10000);
 			sys_reboot(SYS_REBOOT_COLD);
 		}
@@ -157,14 +191,21 @@ void _dbgRw_onCtrlWrite(uint8_t u8Ctrl)
 
 				if (_s_dbgItems[i].CtrlAddr.c.isRead) {
 					_s_dbgItems[i].u32data = __DBGRW_SWAP_U32(data);
-
-					}
+				}
 			}
 		}
 		_s_dbgCtrl.b.EcReg.trigger = 0;
 	}
 }
 
+/**
+ * @brief ACPI handler for debug read/write operations
+ *
+ * @param isRead Non-zero for read operation, zero for write operation
+ * @param ui8Idx ACPI index offset
+ * @param pui8Data Pointer to data byte for read/write
+ * @return 1 if handled, 0 if not handled
+ */
 uint8_t dbgRw_acpiHandler(uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
 {
 	if (ui8Idx == DBGRW_ACPI_CTRL_OFFSET) {
@@ -192,4 +233,3 @@ uint8_t dbgRw_acpiHandler(uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
 
 	return 0;
 }
-

@@ -7,10 +7,9 @@
 #define __ACPIPLANES_H__
 
 #include <errno.h>
-#include <kernel.h>
-#include <zephyr.h>
-#include <device.h>
-#include <logging/log.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/logging/log.h>
 #include "board_config.h"
 #include <assert.h>
 

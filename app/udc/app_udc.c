@@ -3,9 +3,9 @@
  ******************************************************************************
  */
 
-#include <device.h>
-#include <logging/log.h>
-#include <drivers/espi.h>
+#include <zephyr/device.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/drivers/espi.h>
 #include "espi_hub.h"
 #include "app_udc.h"
 #include "app_pseq.h"
@@ -15,7 +15,7 @@
 #include "app_smtbty.h"
 #include "espi_hub.h"
 #include "i2c_hub.h"
-#include <drivers/uart.h>
+#include <zephyr/drivers/uart.h>
 #include "board_config.h"
 #include "u_rrq.h"
 #include "board_id.h"
@@ -23,8 +23,8 @@
 #include "app_acpi.h"
 #include "task_handler.h"
 #include "f_nv_options.h"
-#include "mchp_uart.h"
-
+#include "dbgLogFifo.h"
+#include "debug_info.h"
 
 LOG_MODULE_REGISTER(udc,CONFIG_UDC_LOG_LEVEL);
 
@@ -58,8 +58,9 @@ LOG_MODULE_REGISTER(udc,CONFIG_UDC_LOG_LEVEL);
  * ************************** */
 /* task slp ready */
 static uint8_t *task_udcSlpReady = NULL;
+#if CONFIG_UDC_UART
 const struct device *uartDev;
-
+#endif
 static bool _s_isUdcBiosLogEnabled = true;
 static bool _s_statusChanged       = true;
 static bool _s_need2resetPostcode  = false;
@@ -69,19 +70,17 @@ __attribute__ ((aligned(4))) static uint32_t _s_lastPostCode;
 static uint32_t _s_lastPcValue = 0xFAFA5C5C;
 static uint32_t _s_scanLimit = 0;
 static uint8_t  _s_points = 0;
+
 /* Postcode requested to be displayed */
-#ifdef CONFIG_SOC_SERIES_MEC172X
 static uint8_t _s_port80_code;
 static uint8_t _s_port81_code;
 static uint8_t _s_port82_code;
 static uint8_t _s_port83_code;
 #define DWORD_FROM_PORTS(p83, p82, p81, p80) ((p83 << 24) | (p82 << 16) | (p81 << 8) | p80)
-#endif
 
 static uint8_t _s_udcDisplayType = 0;
 static uint8_t _s_udcDisplaySubType = 0;
 static uint8_t _s_udcDbgTmp = 0x00;
-
 K_SEM_DEFINE(udcTaskSem, 0, 1);
 
 /* ************************** *
@@ -91,14 +90,15 @@ bool g_isUartDonglePresent = false;
 bool g_isUdcPresent        = false;
 
 void app_udc_displayWrapper(uint32_t val, uint8_t limit, uint8_t points);
-#if (!CONFIG_SHELL)
-static void udc_uart_rx_callback(const struct device *dev, void *user_data);
-#endif
 
+#if CONFIG_UDC_UART
 static void udc_uart_tx_callback(struct k_timer *timer);
 K_TIMER_DEFINE(_s_senderTimerId,udc_uart_tx_callback,NULL);
-
-uint32_t udc_uart_fifo_write(void * pBuf, uint32_t length);
+#if (!CONFIG_SHELL)
+static void udc_uart_rx_callback(const struct device *dev, void *user_data);
+static uint32_t udc_uart_fifo_write(void * pBuf, uint32_t length);
+#endif
+#endif /* CONFIG_UDC_UART */
 /* Timer to reset display type to PostCode */
 static void _displayType_timeout(struct k_timer *timer);
 K_TIMER_DEFINE(g_udcDisplayTypeTimer, _displayType_timeout, NULL);
@@ -124,9 +124,11 @@ static void _udc_stateReset(void)
  */
 void app_udc_shortClick(void)
 {
+#if (!DISP_SW_DEBUG_ALWAYS)
 	/* DISP_SW only takes effect in S0 */
 	if (app_pseq_systemState() != SYSTEM_S0_STATE)
 		return;
+#endif
 
 	switch (_s_udcDisplayType) {
 		case _UDC_DISPLAY_POSTCODE:
@@ -151,9 +153,11 @@ void app_udc_shortClick(void)
  */
 void app_udc_longPress(void)
 {
+#if (!DISP_SW_DEBUG_ALWAYS)
 	/* DISP_SW only takes effect in S0 */
 	if (app_pseq_systemState() != SYSTEM_S0_STATE)
 		return;
+#endif
 
 	_s_udcDisplayType = (_s_udcDisplayType + 1) % _UDC_DISPLAY_MAX;
 	_s_udcDisplaySubType = 0;
@@ -182,6 +186,13 @@ void app_udc_onWwanRadioClick(void)
 	if (_UDC_DISPLAY_DEBUG == _s_udcDisplayType && 
 		_UDC_DISPLAY_DEBUG_PRINT_LOG == _s_udcDisplaySubType) {
 
+		dbgLogFifo_flush2uart();
+#if CONFIG_BATTERY_MANAGEMENT
+		extern void _chgDbg_dumpChgSetting_LogOutput ();
+		_chgDbg_dumpChgSetting_LogOutput();
+#endif
+		info_value_collect();
+		info_thread_collect();
 		postcode_led_hub_print("LogFifo. .");
 	}
 
@@ -268,7 +279,6 @@ void app_udc_displayWrapper(uint32_t val, uint8_t limit, uint8_t points)
 	_s_points = points;
 }
 
-#ifdef CONFIG_SOC_SERIES_MEC172X
 /**
  * @brief MEC1723 UDC notify the postcode LED
  */
@@ -304,17 +314,9 @@ void app_udc_postcodeNotifier(uint8_t port_index, uint8_t code)
 		k_sem_give(&udcTaskSem);
 	}
 }
-#else
-void app_udc_postcodeNotifier(uint32_t code)
-{
-	_s_lastPostCode = code;
-	if (app_pseq_systemState() == SYSTEM_S0_STATE)
-		k_sem_give(&udcTaskSem);
 
-}
-#endif /* CONFIG_SOC_SERIES_MEC172X */
 
-#ifdef CONFIG_POWER_MONITOR
+#if CONFIG_POWER_MONITOR
 /************************************
  *      Current/Power Monitor       *
  ************************************/
@@ -365,7 +367,7 @@ static uint32_t _udc_vinMonitorHandler()
 				prefix[0] = 'S';
 				prefix[1] = 'U';
 				val = 0;
-#ifdef CONFIG_BATTERY_MANAGEMENT
+#if CONFIG_BATTERY_MANAGEMENT
 				if (dev_isl9241_i32Read(CHGID, DEV_ISL9241_REG_VIN_ADC_Results, &val))
 					val = val * 3 / 2;
 #endif
@@ -374,7 +376,7 @@ static uint32_t _udc_vinMonitorHandler()
 				prefix[0] = 'S';
 				prefix[1] = 'i';
 				val = 0;
-#ifdef CONFIG_BATTERY_MANAGEMENT
+#if CONFIG_BATTERY_MANAGEMENT
 				if (dev_isl9241_i32Read(CHGID, DEV_ISL9241_REG_IADP_ADC_Results, &val)) {
 					val *= 222;   // Reg 0x83 [7:0] stepping 22.2mA
 					val /= 10;
@@ -385,7 +387,7 @@ static uint32_t _udc_vinMonitorHandler()
 				prefix[0] = 'S';
 				prefix[1] = 'o';
 				val = 0;
-#ifdef CONFIG_BATTERY_MANAGEMENT
+#if CONFIG_BATTERY_MANAGEMENT
 				if (dev_isl9241_i32Read(CHGID, DEV_ISL9241_REG_IADP_ADC_Results, &val)) {
 					val *= 222;   // Reg 0x83 [7:0] stepping 22.2mA
 					val /= 10;
@@ -468,9 +470,9 @@ void app_postcode_setWarnMsg(uint8_t msgId)
 }
 
 /**
- * @brief show the warning message in the postcode LED
+ * @brief display type timeout handler
  *
- * @param msgId: report warning message index
+ * @param timer: timer instance
  */
 static void _displayType_timeout(struct k_timer *timer)
 {
@@ -481,7 +483,7 @@ static void _displayType_timeout(struct k_timer *timer)
 		_s_udcDisplayType = _UDC_DISPLAY_POSTCODE;
 	}
 }
-
+#if CONFIG_UDC_UART
 /************************************
  *       UDC command handling       *
  ************************************/
@@ -537,8 +539,7 @@ static U_RRQ_PKG_OPS _udcPackage (uint8_t c, uint32_t pos)
  */
 #define APP_UDC_CMD_PORT80    0x80
 
-#pragma pack(push,1)
-typedef struct {
+typedef struct __packed {
 	uint8_t length;
 	uint8_t cmd;
 	union {
@@ -548,7 +549,6 @@ typedef struct {
 	} d;
 	uint8_t crc;
 } APP_UDC_CMD_PORT80_PKG;
-#pragma pack(pop)
 
 /**
  * @brief UDC postcode dispaly with package
@@ -710,6 +710,8 @@ void _biosLogSwitchProcess(uint8_t * buf)
 	udc_uart_fifo_write(buf, sizeof(APP_UDC_CMD_LOG_SWITCH));
 }
 
+#endif /* CONFIG_UDC_UART */
+
 /************************************
  *         Postcode display         *
  ************************************/
@@ -722,10 +724,8 @@ static bool _s_is7SegLEDsPwrOn = false;
 void app_postcode_turnOff( void )
 {
 	_s_turnOn7SegLEDs = false;
-	if (task_udcSlpReady != NULL) {
-		*task_udcSlpReady &= ~BIT(0);
-	}
-		k_sem_give(&udcTaskSem);
+	task_status_set(task_udcSlpReady, TASK_STASTUS_SLEEP_READY, 0);
+	k_sem_give(&udcTaskSem);
 }
 
 /**
@@ -734,10 +734,8 @@ void app_postcode_turnOff( void )
 void app_postcode_turnOn( void )
 {
 	_s_turnOn7SegLEDs = true;
-	if (task_udcSlpReady != NULL) {
-		*task_udcSlpReady &= ~BIT(0);
-	}
-		k_sem_give(&udcTaskSem);
+	task_status_set(task_udcSlpReady, TASK_STASTUS_SLEEP_READY, 0);
+	k_sem_give(&udcTaskSem);
 }
 
 /**
@@ -746,12 +744,10 @@ void app_postcode_turnOn( void )
 void app_postcode_OnReset()
 {
 	_s_need2resetPostcode = true;
-	if (task_udcSlpReady != NULL) {
-		*task_udcSlpReady &= ~BIT(0);
-	}
-		k_sem_give(&udcTaskSem);
+	task_status_set(task_udcSlpReady, TASK_STASTUS_SLEEP_READY, 0);
+	k_sem_give(&udcTaskSem);
 }
-
+#if CONFIG_UDC_UART
 /**
  * @brief process the UART write from UDC as FIFO
  *
@@ -759,7 +755,7 @@ void app_postcode_OnReset()
  * @param     length:   buffer length
  * @retval write data length.
  */
-uint32_t udc_uart_fifo_write(void * pBuf, uint32_t length)
+static uint32_t udc_uart_fifo_write(void * pBuf, uint32_t length)
 {
 	uint32_t bytes = 0;
 	if (U_RRQ_INVALID_RRQ_ID == _s_txQid)
@@ -771,30 +767,40 @@ uint32_t udc_uart_fifo_write(void * pBuf, uint32_t length)
 
 	return bytes;
 }
-
+#endif /* CONFIG_UDC_UART */
 /************************************
  *             UDC task             *
  ************************************/
 #if (!CONFIG_SHELL)
+/**
+ * @brief UDC data arrival handler
+ */
 static void _app_udc_onDataArrive()
 {
-	if (task_udcSlpReady != NULL) {
-		*task_udcSlpReady &= ~BIT(0);
-	}
+	task_status_set(task_udcSlpReady, TASK_STASTUS_SLEEP_READY, 0);
 
 	k_sem_give(&udcTaskSem);
 }
-#endif
-
-void app_udc_refreshUdcStatus(void)
-{
-	_s_statusChanged = true;
-	_app_udc_onDataArrive();
-}
-
+#if CONFIG_UDC_UART
+/**
+ * @brief UDC UART data arrival handler
+ */
 static void _app_udc_onUartDataArrive()
 {
 	_app_udc_onDataArrive();
+}
+#endif /* CONFIG_UDC_UART */
+#endif
+
+/**
+ * @brief Refresh UDC status and trigger status update
+ */
+void app_udc_refreshUdcStatus(void)
+{
+	_s_statusChanged = true;
+	#if (!CONFIG_SHELL)
+	_app_udc_onDataArrive();
+	#endif
 }
 
 /**
@@ -835,27 +841,44 @@ bool app_udc_init( void )
 {
 	/* Timer to reset display type to PostCode */
 	k_timer_start(&g_udcDisplayTypeTimer, K_MSEC(700), K_NO_WAIT);
+#if CONFIG_UDC_UART
 	/* UART0 is connected to UDC */
 	_s_txQid = u_rrq_setup(_s_TxBuf, sizeof(_s_TxBuf), 0);
 	_s_rxQid = u_rrq_setup(_s_RxBuf, sizeof(_s_RxBuf), 0);
+#endif /* CONFIG_UDC_UART */
 	/* Sync up UART dongle status
 	 *
 	 * DBG_CARD_PSNT#_3V3 Notify EC that debug card is presented, low active
 	 */
+#if defined(BRD_MDS_DORNE) || defined(BRD_MDS_AERIS)
+	g_isUdcPresent = gpio_read_pin(DBG_CARD_PRSNT_N) ? false : true;
+	g_isUartDonglePresent = false; // alway false
+#else
+#ifdef ex_EC_UART_DOGL_PRSNTn
+	g_isUartDonglePresent = ioexp_get(ex_EC_UART_DOGL_PRSNTn) ? false : true;
+#else
 	g_isUartDonglePresent = gpio_read_pin(UART_DBG_PRNST_N) ? false : true;
+#endif
+#ifdef ex_UDC_EP_DBG_CARD_PRSNTn
+	g_isUdcPresent = ioexp_get(ex_UDC_EP_DBG_CARD_PRSNTn) ? false : true;
+#else
 	g_isUdcPresent = ioexp_get(ex_DBG_CARD_PSNTn_3V3) ? false : true;
+#endif
+#endif
 	_s_isUdcBiosLogEnabled = true;
 	espihub_add_get_udc_init_status_handler(app_udc_getUdcStatus);
-#ifdef CONFIG_POWER_MONITOR
+#if CONFIG_POWER_MONITOR
  	dev_ina219_calibrate(DEV_INA219_10_mOHM);
 
 	_udc_vinMonitorInit();
 #endif
  	espihub_add_postcode_handler(app_udc_postcodeNotifier);
-	uartDev = device_get_binding(UART_0);
-		if (!uartDev) {
-		LOG_ERR("Failed to bind %s", UART_0);
+#if CONFIG_UDC_UART
+	uartDev =  DEVICE_DT_GET(UART_0);
+	if (!device_is_ready(uartDev)) {
+		LOG_ERR("UART Device not ready");
 	};
+#endif /* CONFIG_UDC_UART */
 	return true;
 }
 
@@ -865,23 +888,26 @@ bool app_udc_init( void )
  * udc_thread must run after 1.8V EC alw power enabled in amd crb, or init error will
  * happen.
  *
+ * @param p1 thread run period.
  * @param p2 thread sleep ready.
  * @param p3 reserved.
  */
 void udc_thread(void *p1, void *p2, void *p3)
 {
 	task_udcSlpReady = (uint8_t *)p2;
+#if CONFIG_UDC_UART
 	uint32_t pkgLength = 0;
 	uint8_t pkgBuf[150];
 	bool isRecvQueueFull = false;
+#endif /* CONFIG_UDC_UART */
 	bool lastUartDongleStatus = !g_isUartDonglePresent;
 	bool lastUdcStatus = !g_isUdcPresent;
 	uint32_t optionVal;
 	app_udc_init();
 	
 	while (true) {
-		if (task_udcSlpReady != NULL)
-			*task_udcSlpReady = false;
+		task_status_set(task_udcSlpReady, TASK_STASTUS_SLEEP_READY, 0);
+			
 		if (app_pseq_systemState() > SYSTEM_G3_STATE) {
 		/* Change global bios log status regardless UDC/UART dongle present */
 		if (g_biosDebugLogEnable != _s_biosDebugLogEnable) {
@@ -907,53 +933,78 @@ void udc_thread(void *p1, void *p2, void *p3)
 			_s_statusChanged = false;
 
 			if (_s_biosDebugLogEnable) {
-				// EnableEC UART0
-				//app_udc_uart_enable();
 				if (g_isUdcPresent && _s_isUdcBiosLogEnabled) { /* has UDC & BiosLog enabled - dummy COM1 port */
 					LOG_ERR("[U_D_C]    Enable Universal Debug Card.");
 #if (!CONFIG_SHELL)
+#if CONFIG_UDC_UART
 					uart_irq_rx_disable(uartDev);
+#endif /* CONFIG_UDC_UART */
 #endif
-					espihub_set_udc_port(ESPI_UDC_UDCPRESENT);
+					if (app_pseq_systemState() == SYSTEM_S0_STATE) {
+						espihub_set_udc_port(ESPI_UDC_UDCPRESENT);
+					}
+#if CONFIG_UDC_UART
 					/* Enable UART0 and FIFO */
 					u_rrq_reset(_s_txQid);
 					u_rrq_reset(_s_rxQid);
-
+#endif /* CONFIG_UDC_UART */
 					/* Enable Tx/Rx interrupt before using fifo */
 #if (!CONFIG_SHELL)
+#if CONFIG_UDC_UART
 					uart_irq_callback_set(uartDev, udc_uart_rx_callback);
 					uart_irq_rx_enable(uartDev);
+#endif /* CONFIG_UDC_UART */
 #endif
 					LOG_ERR("[U_D_C]    ... done");
+
 				} else if (g_isUartDonglePresent) { /* UART dongle only - UART0 @ COM1 */
 					LOG_ERR("[U_D_C]    Enable EC UART0 at COM1. (IRQ_4)");
 #if (!CONFIG_SHELL)
+#if CONFIG_UDC_UART
 					uart_irq_rx_disable(uartDev);
+#endif /* CONFIG_UDC_UART */
 #endif
-					espihub_set_udc_port(ESPI_UDC_UARTDONGLE_PRESENT);
+					if (app_pseq_systemState() == SYSTEM_S0_STATE) {
+						espihub_set_udc_port(ESPI_UDC_UARTDONGLE_PRESENT);
+					}
 #if (!CONFIG_SHELL)
+#if CONFIG_UDC_UART
 					uart_irq_callback_set(uartDev, udc_uart_rx_callback);
 					uart_irq_rx_enable(uartDev);
+#endif /* CONFIG_UDC_UART */
 #endif
 					LOG_ERR("[U_D_C]    ... done");
+
 				} else {                          /* disable 3f8 */
 					LOG_ERR("[U_D_C]    Disable UDC.");
 #if (!CONFIG_SHELL)
+#if CONFIG_UDC_UART
 					uart_irq_rx_disable(uartDev);
+#endif /* CONFIG_UDC_UART */
 #endif
-					espihub_set_udc_port(ESPI_UDC_NONE);
+					if (app_pseq_systemState() == SYSTEM_S0_STATE) {
+						espihub_set_udc_port(ESPI_UDC_NONE);
+					}
+#if CONFIG_UDC_UART
 					u_rrq_reset(_s_txQid);
 					u_rrq_reset(_s_rxQid);
+#endif /* CONFIG_UDC_UART */
 				}
 			}
 			else {
 				LOG_ERR("[U_D_C]    Disable UDC global.");
 #if (!CONFIG_SHELL)
+#if CONFIG_UDC_UART
 				uart_irq_rx_disable(uartDev);
+#endif /* CONFIG_UDC_UART */
 #endif
-				espihub_set_udc_port(ESPI_UDC_NONE);
+				if (app_pseq_systemState() == SYSTEM_S0_STATE) {
+					espihub_set_udc_port(ESPI_UDC_NONE);
+				}
+#if CONFIG_UDC_UART
 				u_rrq_reset(_s_txQid);
 				u_rrq_reset(_s_rxQid);
+#endif /* CONFIG_UDC_UART */
 			}
 		}
 
@@ -967,6 +1018,7 @@ void udc_thread(void *p1, void *p2, void *p3)
 					app_udc_displayWrapper(_s_lastPostCode, 8, 0);
 				}
 			} else { 
+#if CONFIG_UDC_UART
 				/* has UDC - process commands from UDC */
 				isRecvQueueFull = u_rrq_isFull(_s_rxQid);
 
@@ -996,9 +1048,10 @@ void udc_thread(void *p1, void *p2, void *p3)
 					/* No valid package but queue is full */
 					u_rrq_reset(_s_rxQid);
 				}
+#endif /* CONFIG_UDC_UART */
 			}
 		}
-#ifdef CONFIG_POWER_MONITOR
+#if CONFIG_POWER_MONITOR
 		if (_s_udcDisplayType == _UDC_DISPLAY_VIN_MONITOR) {
 			static uint32_t c = 0; /* to redice the refresh rate */
 
@@ -1014,10 +1067,10 @@ void udc_thread(void *p1, void *p2, void *p3)
 		/* 7-seg LEDs reset */
 		if (_s_need2resetPostcode) {
 			_s_need2resetPostcode = false;
-
+#if CONFIG_UDC_UART
 			if (_s_rxQid != U_RRQ_INVALID_RRQ_ID)
 				u_rrq_reset(_s_rxQid);
-
+#endif /* CONFIG_UDC_UART */
 			_s_lastPostCode = 0;
 				postcode_led_hub_32bit_reset();
 
@@ -1041,13 +1094,12 @@ void udc_thread(void *p1, void *p2, void *p3)
 		}
 
 		}
-		if (task_udcSlpReady != NULL)
-		*task_udcSlpReady |= BIT(0);
-
+		
+		task_status_set(task_udcSlpReady, TASK_STASTUS_SLEEP_READY, 1);
 		k_sem_take(&udcTaskSem, K_FOREVER);
 	}
 }
-
+#if CONFIG_UDC_UART
 #if (!CONFIG_SHELL)
 /**
  * @brief UDC uart Rx callback
@@ -1065,15 +1117,15 @@ static void udc_uart_rx_callback(const struct device *dev, void *user_data)
 	if (!uart_irq_update(dev)) {
 		LOG_ERR("retval should always be 1");
 		return;
-	}	
+	}
 
+	/* Verify uart_irq_rx_ready() */
 	while (uart_irq_rx_ready(dev)) {
 		uart_poll_in(dev, &recvData);
 		uart_irq_update(dev);
 		u_rrq_put(_s_rxQid, &recvData, 1);
 		arrived = true;
 	}
-
 	if (arrived) {
 		_app_udc_onUartDataArrive();
 	}
@@ -1082,6 +1134,8 @@ static void udc_uart_rx_callback(const struct device *dev, void *user_data)
 
 /**
  * @brief UDC uart Tx callback
+ *
+ * @param timer: timer instance
  */
 static void udc_uart_tx_callback(struct k_timer *timer)
 {
@@ -1109,4 +1163,4 @@ static void udc_uart_tx_callback(struct k_timer *timer)
 	k_timer_start(&_s_senderTimerId, K_MSEC(1), K_NO_WAIT);
 	}
 }
-
+#endif /* CONFIG_UDC_UART */

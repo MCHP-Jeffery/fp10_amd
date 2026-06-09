@@ -5,9 +5,10 @@
 
 #include "f_romSig.h"
 #include <assert.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "flashhdr.h"
 #include "amd_crb_drivers_spiFlash.h"
+
 LOG_MODULE_REGISTER(f_romSig, CONFIG_ROMSIG_LOG_LEVEL);
 
 F_ROMSIG_BLOCK g_xRomSig;
@@ -17,7 +18,6 @@ static bool _s_validFlag[F_ROMSIG_MAX_FIELDS] = {false};
 
 /*
  * f_romSig_init
- *
  *
  * @note
  *  initization rom sign
@@ -58,6 +58,7 @@ void f_romSig_init()
 	}
 
 }
+
 /*
  * f_romSig_isValid
  *
@@ -73,6 +74,7 @@ bool f_romSig_isValid(uint8_t idx)
 
 	return _s_validFlag[idx];
 }
+
 /*
  * f_romSig_getOffset
  *
@@ -92,6 +94,7 @@ uint32_t f_romSig_getOffset(uint8_t idx)
 
 	return 0xFFFFFFFF;
 }
+
 /*
  * f_romSig_getSize
  *
@@ -101,7 +104,6 @@ uint32_t f_romSig_getOffset(uint8_t idx)
  * @note
  *  get size by idx
  */
-
 uint32_t f_romSig_getSize(uint8_t idx)
 {
 	assert (idx < F_ROMSIG_MAX_FIELDS);

@@ -29,7 +29,6 @@ Definitions
 
 Document Reference
 ================================
-- https://confluence.amd.com/display/~kefetang/Power+Button
 - http://atm/atm/#/TestCases/3086743
 
 

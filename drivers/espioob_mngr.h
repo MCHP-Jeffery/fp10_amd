@@ -11,7 +11,7 @@
 #ifndef __ESPIOOB_MNGR_H_
 #define __ESPIOOB_MNGR_H_
 
-#include <drivers/espi.h>
+#include <zephyr/drivers/espi.h>
 
 #define MAX_OOB_BUF_SIZE		(80U)
 
@@ -168,7 +168,11 @@ int oob_test_send_async(struct espi_oob_packet *req, oob_rx_callback_handler_t c
  */
 int oob_respond_master(struct espi_oob_packet *tx);
 
+#if CONFIG_OOB_MSG_MNGR
 void espi_fch_oob_rx_handler(struct espi_oob_packet *rx, int err);
+#endif
+
+void espi_fch_oob_rx_legacy_handler(struct espi_oob_packet *rx, int err);
 
 /**
  * @brief Callback handler for downstream OOB messages.

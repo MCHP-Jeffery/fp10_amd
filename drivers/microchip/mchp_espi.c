@@ -4,7 +4,7 @@
  */
 #include "mchp_espi.h"
 #include <soc.h>
-#include <kernel.h>
+#include <zephyr/kernel.h>
 #ifdef CONFIG_SOC_SERIES_MEC172X
 static uintptr_t acpi_ec4_regbase = DT_REG_ADDR(DT_NODELABEL(acpi_ec4));
 static uintptr_t espi_iom_regsbase = DT_REG_ADDR(DT_NODELABEL(espi0));

@@ -14,8 +14,8 @@ export current_path=$PWD
 
 cd ../../
 ####################################copy CMakelist####################################################
-cp drivers/microchip/CMakeLists.txt  external_lib/script/build/CMakeLists.txt.microchip
-cp external_lib/driver/microchip/CMakeLists.txt drivers/microchip/CMakeLists.txt
+cp drivers/nuvoton/CMakeLists.txt  external_lib/script/build/CMakeLists.txt.nuvoton
+cp external_lib/driver/nuvoton/CMakeLists.txt drivers/nuvoton/CMakeLists.txt
 
 cp app/CMakeLists.txt  external_lib/script/build/CMakeLists.txt.app
 cp external_lib/app/CMakeLists.txt app/CMakeLists.txt
@@ -32,15 +32,10 @@ cp ./build/app/libapp.a  libamd/lib/libamd.a
 cp app/usbc/app_4cc.c  external_lib/script/build/app_4cc.c
 cp app/usbc/app_ccgx.c external_lib/script/build/app_ccgx.c 
 
-cp drivers/microchip/acpi_mec172x.c  external_lib/script/build/acpi_mec172x.c 
-cp drivers/microchip/gpio_mec172x.c   external_lib/script/build/gpio_mec172x.c 
-cp drivers/microchip/mchp_espi.c   external_lib/script/build/mchp_espi.c
-cp drivers/microchip/mchp_gpio_ctrl.c  external_lib/script/build/mchp_gpio_ctrl.c
-cp drivers/microchip/mchp_rtc.c  external_lib/script/build/mchp_rtc.c
-cp drivers/microchip/mchp_sleep.c  external_lib/script/build/mchp_sleep.c 
-cp drivers/microchip/mchp_uart.c  external_lib/script/build/mchp_uart.c
-cp drivers/microchip/mchp_vci.c  external_lib/script/build/mchp_vci.c 
-cp drivers/microchip/sram.c  external_lib/script/build/sram.c 
+cp drivers/nuvoton/acpi_npcx4mnx.c  external_lib/script/build/acpi_npcx4mnx.c 
+cp drivers/nuvoton/gpio_npcx4mnx.c   external_lib/script/build/gpio_npcx4mnx.c 
+cp drivers/nuvoton/nuvoton_espi.c   external_lib/script/build/nuvoton_espi.c
+cp drivers/nuvoton/nuvoton_gpio_ctrl.c  external_lib/script/build/nuvoton_gpio_ctrl.c
 
 cp drivers/amd_crb_drivers_tps6599x.c  external_lib/script/build/amd_crb_drivers_tps6599x.c 
 cp drivers/amd_crb_drivers_tps6699x.c  external_lib/script/build/amd_crb_drivers_tps6699x.c
@@ -59,15 +54,11 @@ cp drivers/amd_crb_drivers_raa489300.c  external_lib/script/build/amd_crb_driver
 rm app/usbc/app_4cc.c  
 rm app/usbc/app_ccgx.c 
 
-rm drivers/microchip/acpi_mec172x.c  
-rm drivers/microchip/gpio_mec172x.c   
-rm drivers/microchip/mchp_espi.c   
-rm drivers/microchip/mchp_gpio_ctrl.c  
-rm drivers/microchip/mchp_rtc.c  
-rm drivers/microchip/mchp_sleep.c  
-rm drivers/microchip/mchp_uart.c  
-rm drivers/microchip/mchp_vci.c  
-rm drivers/microchip/sram.c  
+rm drivers/nuvoton/acpi_npcx4mnx.c 
+rm drivers/nuvoton/gpio_npcx4mnx.c  
+rm drivers/nuvoton/nuvoton_espi.c    
+rm drivers/nuvoton/nuvoton_gpio_ctrl.c  
+
 
 rm drivers/amd_crb_drivers_tps6599x.c  
 rm drivers/amd_crb_drivers_tps6699x.c  

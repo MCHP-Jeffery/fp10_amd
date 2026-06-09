@@ -6,21 +6,22 @@
 #ifndef __BOARD_CONFIG_H__
 #define __BOARD_CONFIG_H__
 
-#ifdef CONFIG_IO_EXPANDER
 #include "board_ioexp.h"
+#if defined(CONFIG_BOARD_NPCX4MNX_MDSPLUM)
+#include "mdsplum_npcx4mnx.h"
 #endif
-#if defined(CONFIG_SOC_FAMILY_MEC)
-#ifdef CONFIG_BOARD_MEC1723_PHXMAYANLILAC
-#include "phxmayanlilac_mec1723.h"
-#elif defined(CONFIG_BOARD_MEC1723_STXMAPLE)
-#include "stxhmaple_mec1723.h"
-#elif defined(CONFIG_BOARD_MEC1723_STXBIRMANPLUS)
-#include "stxbirmanplus_mec1723.h"
-#else
-#error "Platform not supported"
-#endif /* CONFIG_BOARD_MEC1723_PHXMAYANLILAC */
-#endif /* CONFIG_SOC_FAMILY_MEC */
-
+#if defined(CONFIG_BOARD_NPCX4MNX_MDSPLUM_ECMODULE)
+#include "mdsplum_npcx4mnx.h"
+#endif
+#if defined(CONFIG_BOARD_NPCX4MNX_MDSDORNE)
+#include "mdsdorne_npcx4mnx.h"
+#endif
+#if defined(CONFIG_BOARD_NPCX4MNX_MDSAERIS)
+#include "mdsaeris_npcx4mnx.h"
+#endif
+#if defined(CONFIG_BOARD_MEC1753_MDSPLUM)
+#include "mdsplum_mec1753.h"
+#endif
 #include "board_init.h"
 #include "app_pseq.h"
 
@@ -92,4 +93,12 @@ void board_turnOffJtagInterface (void);
  */
 bool board_ifNeedForcePdFwUpdate(void);
 
+
+/**
+ * @brief turn on the eSPO
+ *
+ * @param void
+ * @retval void
+ */
+void board_turnOn_espi(void);
 #endif /* __BOARD_CONFIG_H__ */

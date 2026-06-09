@@ -16,7 +16,6 @@ Definitions
 
 Document Reference
 ================================
-https://confluence.amd.com/display/BIOSC/AMD+CRB+Board+ID+description+and+summary
 
 Feature Execution Flow
 ================================

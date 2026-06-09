@@ -1,17 +1,33 @@
-/*****************************************************************************
- * Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
- ******************************************************************************
+/*
+ * Copyright (c) 2020 Intel Corporation
+ *
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 #ifndef __GPIO_DRIVER_H__
 #define __GPIO_DRIVER_H__
 
-#include <drivers/gpio.h>
-#include "mchp_gpio_ctrl.h" 
+#include <zephyr/drivers/gpio.h>
+#include "mchp_gpio_ctrl.h"
 
 /**
  * @brief GPIO driver wrapper APIS.
  */
+
+/*
+ * GPIO power-rail control values (canonical, shared with the nuvoton driver
+ * API). The Microchip autogen tables emit MCHP_GPIO_CTRL_PWRG_* which map onto
+ * these in common_mec172x.h.
+ */
+#define GPIO_CTRL_PWRG_VTR_IO	0
+#define GPIO_CTRL_PWRG_OFF	1
+
+#define GPIO_CTRL_IRQ_ON	0
+#define GPIO_CTRL_IRQ_OFF	1
+
+/* Board-provided table of GPIO indices whose "was-set" state is tracked.
+ * Defined per-board (e.g. boards/microchip/<board>/source/<board>.c). */
+extern uint32_t _s_Gpio_IdxOfUseWasSet[];
 #define EC_GPIO_PORT_POS	8U
 #define EC_GPIO_PORT_MASK	((uint32_t) 0xfU << EC_GPIO_PORT_POS)
 #define EC_GPIO_PIN_POS		0U
@@ -24,18 +40,6 @@
 #define HIGH	1
 #define LOW	0
 
-#define MCHP_GPIO	0x0
-#define MCHP_AF0	0x0
-#define MCHP_AF1	0x1
-#define MCHP_AF2	0x2
-#define MCHP_AF3	0x3
-#define MCHP_AF4	0x4
-#define MCHP_AF5	0x5
-#define MCHP_AF6	0x6
-#define MCHP_AF7	0x7
-#define MCHP_AFMAX	0x8
-
-extern uint32_t _s_Gpio_IdxOfUseWasSet[];
 /*
  * This structure is used to pass an array of GPIOs and settings to
  * this driver wrapper. It encodes the gpio device and the pin in a
@@ -147,46 +151,6 @@ int gpio_read_pin(uint32_t port_pin);
 int gpio_init_callback_pin(uint32_t port_pin,
 			   struct gpio_callback *callback,
 			   gpio_callback_handler_t handler);
-/**
- * @brief Read the power of a pin.
- *
- * Wrapper interface to configure several GPIOs by receiving
- * an array containing the encoded Port/Pin, flags and direction.
- *
- * @param port_pin Encoded port/pin.
- *
- * @retval 2 If pin physical level is power off.
- * @retval 0 If pin physical level is power on.
- * @retval -ENODEV error when internal device validation failed.
- * @retval Negative errno code on failure.
- */
-uint32_t gpio_get_power (uint32_t port_pin);
-/**
- * @brief Set the power for a pin.
- *
- * Wrapper interface to configure several GPIOs by receiving
- * an array containing the encoded Port/Pin, flags and direction.
- *
- * @param port_pin Encoded port/pin.
- * @param value Desired logical level.
- *
- * @retval -ENODEV error when internal device validation failed.
- * @retval 0 if successful, negative errno code on failure.
- */
-int  gpio_set_power(uint32_t port_pin, uint32_t pwrSt);
-/**
- * @brief output select for a pin.
- *
- * Wrapper interface to configure several GPIOs by receiving
- * an array containing the encoded Port/Pin, flags and direction.
- *
- * @param port_pin Encoded port/pin.
- * @param value Desired select.
- *
- * @retval -ENODEV error when internal device validation failed.
- * @retval 0 if successful, negative errno code on failure.
- */
-int  gpio_set_output_select(uint32_t port_pin, MD_GPIO_EM_OUTPUT_SELECT val);
 
 /**
  * @brief Add an application callback.
@@ -249,6 +213,8 @@ int gpio_interrupt_configure_pin(uint32_t port_pin, gpio_flags_t flags);
  * @retval true  if successful, false otherwise.
  */
 bool gpio_port_enabled(uint32_t port_pin);
+
+
 /**
  * @brief Allow to force GPIO onfiguration on a specific gpio pin.
  *
@@ -261,63 +227,71 @@ bool gpio_port_enabled(uint32_t port_pin);
  * @retval 0 if successful, negative errno code on failure.
  */
 int gpio_force_configure_pin(uint32_t port_pin, gpio_flags_t flags);
+
 /**
- * @brief Allow to force GPIO alt function on a specific gpio pin.
+ * @brief Read the power-rail of a pin (GPIO_CTRL_PWRG_*).
+ */
+uint32_t gpio_get_power(uint32_t port_pin);
+
+/**
+ * @brief Set the power-rail of a pin (GPIO_CTRL_PWRG_*).
  *
- * Note: This is temporary solution until proper solution to SAF DTS
- * configuring pins in alternate function.
+ * @retval 0 if successful, negative errno code on failure.
+ */
+int gpio_set_power(uint32_t port_pin, uint32_t pwrSt);
+
+/**
+ * @brief Select the output source for a pin.
  *
- * @param port_pin Encoded device and pin.
- * @param flags Standard GPIO driver flags to configure a pin.
+ * @retval 0 if successful, negative errno code on failure.
+ */
+int gpio_set_output_select(uint32_t port_pin, MD_GPIO_EM_OUTPUT_SELECT val);
+
+/**
+ * @brief Configure a pin in alternate function mode.
  *
  * @retval 0 if successful, negative errno code on failure.
  */
 int gpio_alt_fun_configure_pin(uint32_t port_pin, gpio_flags_t flags);
 
 /**
- * @brief Allow to get the previous write value to gpio.
+ * @brief Query whether a pin was driven/used (WAS table tracking).
+ */
+int gpio_was_set(uint32_t port_pin);
+
+/**
+ * @brief Set the polarity/type of a pin.
+ */
+void gpio_set_type(uint32_t port_pin, gpio_flags_t type);
+
+/**
+ * @brief Toggle (flip) the output level of a pin.
+ */
+void gpio_flp(uint32_t port_pin);
+
+/**
+ * @brief Enable/disable the GPIO GIRQ (interrupt aggregator) for a pin.
+ */
+void gpio_set_griq(uint32_t port_pin, bool toEnable);
+
+/**
+ * @brief Register the application's "was-set" tracking table.
+ */
+void gpio_reg_was_table(uint32_t *pTab);
+
+/**
+ * @brief Enable/disable the interrupt for a pin (GPIO_CTRL_IRQ_ON/OFF).
  *
- * @param port_pin Encoded device and pin.
+ * Microchip wrapper mirroring the nuvoton gpio_set_interrupt; maps onto the
+ * GPIO GIRQ via gpio_set_griq().
  *
  * @retval 0 if successful, negative errno code on failure.
  */
-int  gpio_was_set(uint32_t port_pin);
+int gpio_set_interrupt(uint32_t port_pin, uint32_t flag);
 
 /**
- * @brief Change GPIO attribute: input, output, or open drain
- *
- * @param port_pin gpio pin number.
- * @param type gpio type: input, output, or open drain
+ * @brief Query the MPM (manageability) event pin-active flag.
  */
-void gpio_set_type(uint32_t port_pin, gpio_flags_t type);
-/**
- * @brief set GPIO select
- *
- * @param port_pin gpio pin number.
- * @param type gpio type: input, output, or open drain
- */
-void md_gpio_set_OUTPUT_SELECT(uint32_t * addr, MD_GPIO_EM_OUTPUT_SELECT val);
-/**
- * @brief get GPIO select
- *
- * @param port_pin gpio pin number.
- * @param type 
- */
-uint8_t md_gpio_get_OUTPUT_SELECT(uint32_t * addr);
-/**
- * @brief Change GPIO out control: 1,0
- *
- * @param port_pin gpio pin number.
- * @retval 0  OUTPUT_SELECT__PinCtrl16.
- * @retval 1  OUTPUT_SELECT__OutputReg.
- */
-void md_gpio_set_OUTPUT(uint32_t * addr, uint8_t val);
-/**
- * @brief gpio regwas_table
- *
- * @retval 0  The table for register gpio.
- */
-void gpio_reg_was_table (uint32_t * pTab);
-
+int gpio_was_mpm_set(uint32_t port_pin);
 
 #endif /* __GPIO_DRIVER_H__*/

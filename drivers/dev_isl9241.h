@@ -8,7 +8,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include <device.h>
+#include <zephyr/device.h>
 #include "board_config.h"
 
 #ifndef MAX_CHARGER_SUPPORTED
@@ -57,6 +57,7 @@ typedef enum {
 #define ISL9241_VAL_ACOKRef_17664   (0x2E00)
 #define ISL9241_VAL_ACOKRef_17568   (0x2DC0)
 #define ISL9241_VAL_ACOKRef_08064   (0x1300)
+#define ISL9241_VAL_ACOKRef_04064   (0x980)
 #define ISL9241_VAL_ACOKRef_24480   (0x3FC0)
 #define ISL9241_VAL_ACOKRef_MAX_RAW (ISL9241_VAL_ACOKRef_24480)
 
@@ -161,18 +162,18 @@ typedef struct {
 
 typedef struct {
 
-    uint8_t           reg;
+    uint8_t reg;
 
     /* value and accessing lock */
     DEV_CHARGER_REG_DATA data;
 
-    /* Polling intrval */
-    uint32_t          u32refreshReload;
-    uint32_t          u32refreshCounter;
+    /* Polling interval */
+    uint32_t u32refreshReload;
+    uint32_t u32refreshCounter;
 
     /* Control attribute */
     union {
-        uint8_t       u8Ctrl;
+        uint8_t u8Ctrl;
         struct {
             uint8_t                : 1;
             uint8_t   autoRefersh  : 1;

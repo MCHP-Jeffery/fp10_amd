@@ -4,6 +4,6 @@
 
 method=source_dir
 command=
-source_dir=/home/jeffery/AMD_Project/ecfw-zephyr/libamd
+source_dir=/home/jeffery/AMD_AVL/2026/SourceCode/ZephyrEC/ecfw-zephyr/libamd
 work_dir=
 

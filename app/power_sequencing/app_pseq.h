@@ -1,9 +1,7 @@
-/*
- * Copyright (c) 2019 Intel Corporation
- *
- * SPDX-License-Identifier: Apache-2.0
+/*****************************************************************************
+ * Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
+ ******************************************************************************
  */
-
 #ifndef __APP_PSEQ_H__
 #define __APP_PSEQ_H__
 

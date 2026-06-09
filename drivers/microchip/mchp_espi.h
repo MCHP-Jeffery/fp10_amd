@@ -5,7 +5,7 @@
 #ifndef __MCHP_ESPI_H__
 #define __MCHP_ESPI_H__
 
-#include <device.h>
+#include <zephyr/device.h>
 
 typedef enum {
 	ESPI_UDC_UDCPRESENT = 0,

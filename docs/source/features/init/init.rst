@@ -71,7 +71,7 @@ Feature Implementation Details
 
    - Chip Init
  
-      - GIRQ_Reset 		// Disable MEC170x GIRQ8..GIRQ26 all individual Interrupts.
+      - GIRQ_Reset 		// Disable  GIRQ8..GIRQ26 all individual Interrupts.
       - HTMTimer_Init	// Reset(clr) all the counters which base on Hiber Timers.
  
    - OEM Initialization

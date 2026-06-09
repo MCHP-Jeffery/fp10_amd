@@ -6,8 +6,8 @@
 #ifndef __DBG_RW__
 #define __DBG_RW__
 
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <assert.h>
 
 #define DBGRW_ACPI_SPACE_BASE   0x00

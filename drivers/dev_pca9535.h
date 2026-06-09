@@ -8,7 +8,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include <device.h>
+#include <zephyr/device.h>
 
 
 #define DEV_PCA9535_REG_INPUT1       0x00
@@ -31,7 +31,7 @@
  * @param openDrainMask Open drain register mask.
  * @param outputValue Output value.
  */
-void dev_pca9535_init( uint8_t slv, uint8_t i2cDev, uint16_t outputMask, uint16_t openDrainMask, uint16_t outputValue );
+void dev_pca9535_init( uint8_t slv, uint8_t i2cDev, uint16_t outputMask, uint16_t openDrainMask, uint16_t outputValue, uint16_t ier );
 
 /**
  * @brief Free device.
@@ -54,6 +54,19 @@ void dev_pca9535_free( uint8_t slv , uint8_t i2cDev );
  * @retval Value read from device.
  */
 uint16_t dev_pca9535_smartRead(uint8_t slv, uint8_t i2cDev, uint16_t mask);
+
+/**
+ * @brief Read register by slave address and port.
+ *
+ * This function get value from buffer, can't guarantee value is latest.
+ * 
+ * @param slv Device slave address.
+ * @param i2cDev I2C port connected to device.
+ * @param mask Bit mask.
+ * 
+ * @retval Value read from device.
+ */
+uint16_t dev_pca9535_bufferRead(uint8_t slv, uint8_t i2cDev, uint16_t mask);
 
 /**
  * @brief Get input status from input register.

@@ -5,11 +5,11 @@
 
 #ifndef __GPIOCTRL_H__
 #define __GPIOCTRL_H__
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <assert.h>
-#include <drivers/gpio.h>
-#include <sys/sys_io.h>
+#include <zephyr/drivers/gpio.h>
+#include <zephyr/sys/sys_io.h>
 #include <soc.h>
 
 

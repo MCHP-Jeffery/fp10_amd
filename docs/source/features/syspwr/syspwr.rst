@@ -25,11 +25,7 @@ Definitions
 - MEM - AGESA firmware responsible for programming the UMC and DDR Phy
 - PMU - Phy Microcontroller Unit - responsible for training the DDR channel
 
-Document Reference
 ================================
-- Add any references that will help to understand the content of this document:
-- AMD CRB schematic.
-- 56983: Platform EC Module Interface Specification for Famil 19h Modules 70-77h
 
 Introduction
 ================================
@@ -55,10 +51,8 @@ and voltage settings for the various IPs in the SOC.
       :width: 600px
       :name: syspwr_arch
 
-Firmware Requirements Document Reference
+
 ================================
-https://confluence.amd.com/display/PMA/System+Power+Telemetry+or+Psys
-https://confluence.amd.com/display/CPP/P3t+preliminary+impact+on+notebooks
 
 Feature Execution Flow
 ================================

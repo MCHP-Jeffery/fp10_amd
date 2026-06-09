@@ -3,15 +3,15 @@
  ******************************************************************************
  */
 
-#include <sys/printk.h>
+#include <zephyr/sys/printk.h>
 #include <shell/shell.h>
 #include <init.h>
 #include <string.h>
 #include <stdio.h>
-#include <drivers/gpio.h>
+#include <zephyr/drivers/gpio.h>
 #include <stdlib.h>
 #include <ctype.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "gpio_ec.h"
 
 #define LOG_LEVEL CONFIG_LOG_DEFAULT_LEVEL
@@ -33,7 +33,7 @@ struct args_number {
 };
 
 static const struct args_index args_indx = {
-	.port =1,
+	.port = 1,
 	.index = 2,
 	.mode = 3,
 	.value = 3,
@@ -46,6 +46,14 @@ static const struct args_number args_no = {
 	.listen = 7
 };
 
+/**
+ * @brief Shell command handler to configure GPIO pin direction
+ *
+ * @param shell Pointer to shell instance
+ * @param argc Argument count
+ * @param argv Argument vector
+ * @return 0 on success, negative error code on failure
+ */
 static int cmd_gpio_conf(const struct shell *shell, size_t argc, char **argv)
 {
 	uint8_t index = 0U;
@@ -79,6 +87,14 @@ static int cmd_gpio_conf(const struct shell *shell, size_t argc, char **argv)
 	return 0;
 }
 
+/**
+ * @brief Shell command handler to get GPIO pin value
+ *
+ * @param shell Pointer to shell instance
+ * @param argc Argument count
+ * @param argv Argument vector
+ * @return 0 on success, negative error code on failure
+ */
 static int cmd_gpio_get(const struct shell *shell,
 			size_t argc, char **argv)
 {
@@ -109,6 +125,14 @@ static int cmd_gpio_get(const struct shell *shell,
 	return 0;
 }
 
+/**
+ * @brief Shell command handler to set GPIO pin value
+ *
+ * @param shell Pointer to shell instance
+ * @param argc Argument count
+ * @param argv Argument vector
+ * @return 0 on success, negative error code on failure
+ */
 static int cmd_gpio_set(const struct shell *shell,
 			size_t argc, char **argv)
 {
@@ -135,6 +159,14 @@ static int cmd_gpio_set(const struct shell *shell,
 	return 0;
 }
 
+/**
+ * @brief Shell command handler to set GPIO power domain
+ *
+ * @param shell Pointer to shell instance
+ * @param argc Argument count
+ * @param argv Argument vector
+ * @return 0 on success, negative error code on failure
+ */
 static int cmd_gpio_power_set(const struct shell *shell,
 			size_t argc, char **argv)
 {
@@ -161,6 +193,15 @@ static int cmd_gpio_power_set(const struct shell *shell,
 
 	return 0;
 }
+
+/**
+ * @brief Shell command handler to get GPIO power domain
+ *
+ * @param shell Pointer to shell instance
+ * @param argc Argument count
+ * @param argv Argument vector
+ * @return 0 on success, negative error code on failure
+ */
 static int cmd_gpio_power_get(const struct shell *shell,
 			size_t argc, char **argv)
 {
@@ -201,8 +242,8 @@ SHELL_STATIC_SUBCMD_SET_CREATE(sub_gpio,
 	SHELL_CMD(conf, NULL, "Configure GPIO arg0:<port> arg1:<pin> arg2<type>", cmd_gpio_conf),
 	SHELL_CMD(get, NULL, "Get GPIO  arg0:<port> arg1: <pin>", cmd_gpio_get),
 	SHELL_CMD(set, NULL, "Set GPIO  arg0:<port> arg1:<pin> arg2<value>", cmd_gpio_set),
-        SHELL_CMD(pwrset, NULL, "Set GPIO power arg0:<port> arg1:<pin> arg2<value> value{0:vtr 1: vccmain 2:unpowered}", cmd_gpio_power_set),
-        SHELL_CMD(pwrget, NULL, "Get GPIO Power arg0:<port> arg1: <pin>", cmd_gpio_power_get),
+	SHELL_CMD(pwrset, NULL, "Set GPIO power arg0:<port> arg1:<pin> arg2<value> value{0:vtr 1: vccmain 2:unpowered}", cmd_gpio_power_set),
+	SHELL_CMD(pwrget, NULL, "Get GPIO Power arg0:<port> arg1: <pin>", cmd_gpio_power_get),
 	SHELL_SUBCMD_SET_END /* Array terminated. */
 );
 

@@ -3,8 +3,8 @@
 * Modifications copyright (c) 2023 Advanced Micro Devices, Inc.
 */
 
-#include <logging/log.h>
-#include <device.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/device.h>
 #include "board_id.h"
 #include "board_config.h"
 #include "smchost.h"
@@ -16,7 +16,9 @@
 #include "kbchost.h"
 #include "espi_hub.h"
 #include "app_btn.h"
+#if CONFIG_WIRELESS_MANAGEABILITY
 #include "app_manOs.h"
+#endif
 #include "app_acpi.h"
 #include "app_smtbty.h"
 
@@ -66,12 +68,10 @@ void smchost_pwrbtn_post_handler(uint8_t pwrbtn_sts)
 		}
 #endif
 		app_pseq_nextStep(FROM_S5S3_TO_S0, 5);
-		app_smtbty_frozen();
 	} else if((app_pseq_systemState() == SYSTEM_G3_STATE) && (pwrbtn_sts == 0)) {
 		/* Detect HW Power Button falling edge in G3. */
 		LOG_DBG("PWR_BTNn falling edge in power state SYS_G3");
 		app_pseq_nextStep(FROM_G3_TO_S0, 5);
-		app_smtbty_frozen();
 	} else if((app_pseq_systemState() >= SYSTEM_S4_STATE) && pwrbtn_sts) {
 		/* Detect HW Power Button rising edge */
 		LOG_DBG("PWR_BTNn rising edge in power state %d", app_pseq_systemState());
@@ -115,6 +115,23 @@ void smchost_pwrbtn_post_signal_probe(void)
  */
 void smchost_pwrbtn_handler(uint8_t pwrbtn_sts)
 {
+#if defined(FPR_EC_PWRBTN_EVENT_MASK_N) && defined(ex_EP_FPR_PWREN) 
+	if (!gpio_read_pin(FPR_EC_PWRBTN_EVENT_MASK_N) && ioexp_get(ex_EP_FPR_PWREN) && app_pseq_systemState() == SYSTEM_S0_STATE) {
+
+		/* EC should ignore the EC Control signal and always respond to the long-press power button event, that user could force shut down system; */
+		if (pwrbtn_sts) {
+			app_btn_timer_stop_ex();
+		} else {
+			app_btn_timer_start_ex();
+		}
+
+		/* Power button event mask. From FPR module to EC.
+		   Fingerprint drives this signal to low to notify EC that fingerprint function is currently being used, 
+		   don't response to power button event so as to eliminate power button touch by mistake. */
+		return ;
+	}
+#endif
+
 	if (g_pwrSeqDelay == 0) {
 		smchost_pwrbtn_post_handler(pwrbtn_sts);
 	} else {
@@ -130,21 +147,32 @@ void smchost_pwrbtn_handler(uint8_t pwrbtn_sts)
 		app_btn_deassertCallback();
 	} else {
 		app_btn_assertCallback();
+#if CONFIG_WIRELESS_MANAGEABILITY
 		/* app_manOs PwrBtn hook on falling edge */
 		app_manOs_PwrBtnHook();
+#endif
 	}
 }
 
+/**
+ * @brief Handle SX entry state transition.
+ */
 static void sx_entry(void)
 {
 
 }
 
+/**
+ * @brief Handle SX exit state transition.
+ */
 static void sx_exit(void)
 {
 
 }
 
+/**
+ * @brief Handle connected standby entry state transition.
+ */
 static void cs_entry(void)
 {
 	if (!cs_low_pwr_mode) {
@@ -154,25 +182,39 @@ static void cs_entry(void)
 	cs_state = true;
 }
 
+/**
+ * @brief Handle connected standby exit state transition.
+ */
 static void cs_exit(void)
 {
 	cs_state = false;
 
-#ifdef CONFIG_THERMAL_MANAGEMENT
+#if CONFIG_THERMAL_MANAGEMENT
 	thermalmgmt_handle_cs_exit();
 #endif
 }
 
+/**
+ * @brief Get legacy wake status and send to host.
+ */
 static void get_legacy_wake_sts(void)
 {
 	send_to_host(&legacy_wake_status, 1);
 }
 
+/**
+ * @brief Clear legacy wake status.
+ */
 static void clear_legacy_wake_sts(void)
 {
 	legacy_wake_status = 0;
 }
 
+/**
+ * @brief SMC host power management command handler.
+ *
+ * @param command The command code to process.
+ */
 void smchost_cmd_pm_handler(uint8_t command)
 {
 	switch (command) {

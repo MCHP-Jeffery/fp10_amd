@@ -3,19 +3,23 @@
  ******************************************************************************
  */
 
-
 #include <assert.h>
 #include <string.h>
 #include <dev_utility.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "board_config.h"
 #include "app_acpi.h"
+#if CONFIG_CHARGER_ISL9241
 #include "dev_isl9241.h"
+#elif CONFIG_CHARGER_MP2764
+#include "amd_crb_drivers_mp2764.h"
+#endif
 #include "app_pseq.h"
 #include "board_smtbty.h"
 #include "board_pwrSrc.h"
 #include "app_AcDcSwitch.h"
 #include "app_smtbty.h"
+#include "task_handler.h"
 
 LOG_MODULE_REGISTER(smtbty, CONFIG_BATTERY_MGMT_LOG_LEVEL);
 
@@ -51,7 +55,12 @@ static bool g_batteryIsReadyToGo = true;
  *     global valuable        *
  * ************************** */
 APP_SMTBTY_CHG_STATUS _s_smtbty_chgSt = APP_CHG_DISABLE;
-extern uint8_t gs_eSpiMmioSpace[256];
+/* eSPI ACPI shared-memory buffer size: use the SoC's own Kconfig (both 256). */
+#ifdef CONFIG_SOC_FAMILY_MEC
+extern uint8_t gs_eSpiMmioSpace[CONFIG_ESPI_XEC_PERIPHERAL_ACPI_SHD_MEM_SIZE];
+#else
+extern uint8_t gs_eSpiMmioSpace[CONFIG_ESPI_NPCX_PERIPHERAL_ACPI_SHD_MEM_SIZE];
+#endif
 
 #if (APP_SMTBTY_DEBUG_ENABLE)
 APP_SMTBTY_DBG_FLAG   g_smtbty_dbg_flag;
@@ -78,6 +87,8 @@ void _smtbty_assignStringBuffer(void)
 	for (uint8_t btyId = 0; btyId < MAX_BATTERY_SUPPORTED; btyId ++) {
 		if (_s_platform_btyBufTable[btyId]) {
 			for (uint8_t i = 0; _s_platform_btyBufTable[btyId][i].reg != DEV_SMTBTY_REG_INVALID; i++) {
+				k_mutex_init(&_s_platform_btyBufTable[btyId][i].rwLock);
+				
 				if (_s_platform_btyBufTable[btyId][i].data.width > 4 && 
 					_s_platform_btyBufTable[btyId][i].access.f.accessType != DEV_SMTBTY_REG_DISABLED) {
 
@@ -88,6 +99,8 @@ void _smtbty_assignStringBuffer(void)
 		}
 
 		for (uint8_t i = 0; _s_batBuf[btyId][i].reg != DEV_SMTBTY_REG_INVALID; i++) {
+			k_mutex_init(&_s_batBuf[btyId][i].rwLock);
+			
 			if (_s_batBuf[btyId][i].data.width > 4 &&
 				_s_batBuf[btyId][i].access.f.accessType != DEV_SMTBTY_REG_DISABLED) {
 
@@ -475,7 +488,7 @@ bool _battery_doCharge(uint8_t btyId)
 				voltage = APP_BATTERY_REACTIVING_VOLTAGE;
 				_s_smtbty_batteryResponseCounter = 0;
 			}
-
+#if CONFIG_CHARGER_ISL9241
 			/* Some of chargers are sensitive on the written order, so we try the both */
 			if ( dev_isl9241_i32Write(0, DEV_CHARGER_REG_ChargerChargingCurrent, current) &&
 				 dev_isl9241_i32Write(0, DEV_CHARGER_REG_ChargerChargingVoltage, voltage) ) {
@@ -490,6 +503,7 @@ bool _battery_doCharge(uint8_t btyId)
 			} else {
 				LOG_ERR("Reactivating ... N/A mV, N/A mA;  resp %5d, active %5d; !!!communication error!!!", _s_smtbty_batteryResponseCounter, _s_smtbty_reactivingCounter);
 			}
+#endif
 		}
 
 		if (_s_smtbty_batteryResponseCounter > 10) {
@@ -596,7 +610,7 @@ bool _battery_doCharge(uint8_t btyId)
 			if ( dev_smtbty_i32CacheGet(btyId, DEV_SMTBTY_REG_RemainingCapacity, &u16BatRemainCapacity) &&
 				 u16BatRemainCapacity <= APP_BATTERY_PRECHARGE_THRESHOLD) {
 				if (__s_skippedLoops ++ > 30) {
-
+#if CONFIG_CHARGER_ISL9241
 					/* Some of chargers are sensitive on the written order, so we try the both */
 					if ( dev_isl9241_i32Write(0, DEV_CHARGER_REG_ChargerChargingCurrent, APP_BATTERY_PRECHARGE_CURRENT) &&
 						 dev_isl9241_i32Write(0, DEV_CHARGER_REG_ChargerChargingVoltage, APP_BATTERY_PRECHARGE_VOLTAGE) ) {
@@ -611,7 +625,7 @@ bool _battery_doCharge(uint8_t btyId)
 					} else {
 						LOG_ERR("Pre-charging ... N/A mV, N/A mA; !!!communication error!!!");
 					}
-
+#endif
 					__s_skippedLoops = 0;
 				}
 
@@ -621,8 +635,9 @@ bool _battery_doCharge(uint8_t btyId)
 #endif
 			if (dev_smtbty_i32CacheGet(btyId, DEV_SMTBTY_REG_ChargingVoltage, &u16voltage) && 
 				dev_smtbty_i32CacheGet(btyId, DEV_SMTBTY_REG_ChargingCurrent, &u16current)) {
-
+#if CONFIG_CHARGER_ISL9241
 				uint16_t u16ReqCurrent = u16current;		
+#endif
 #if (CONFIG_LOG||APP_BATTERY_FULL_CHARGE_VOLTAGE)
 				uint16_t u16ReqVoltage = u16voltage;
 #endif
@@ -663,6 +678,7 @@ bool _battery_doCharge(uint8_t btyId)
 				}
 #endif
 				if (__s_oldVoltage != u16voltage || __s_oldCurrent != u16current || (__s_skippedLoops ++ > 30)) {
+#if CONFIG_CHARGER_ISL9241
 					/* Some of chargers are sensitive on the written order, so we try the both */
 					if ( dev_isl9241_i32Write(0, DEV_CHARGER_REG_ChargerChargingCurrent, u16current) &&
 						 dev_isl9241_i32Write(0, DEV_CHARGER_REG_ChargerChargingVoltage, u16voltage) ) {
@@ -677,7 +693,7 @@ bool _battery_doCharge(uint8_t btyId)
 					} else {
 						LOG_ERR("Charging ... N/A mV, N/A mA, Req. %5d mV, %4d mA; !!!communication error!!!", u16ReqVoltage, u16ReqCurrent);
 					}
-
+#endif
 					__s_oldVoltage = u16voltage;
 					__s_oldCurrent = u16current;
 
@@ -854,6 +870,14 @@ APP_BATTERY_FLAG app_battery_flagsCalculate(uint8_t btyId)
 			_s_u32BtyTrippedBitMap |= (1 << btyId);
 		}
 	}
+
+	static uint16_t s_dbg_cur_cnt = 0;
+	s_dbg_cur_cnt++;
+	if(s_dbg_cur_cnt > 10) {
+		s_dbg_cur_cnt = 0;
+		LOG_DBG(" Battery current is %d", i16BatteryCurrent);
+	}
+	
 	/** 
 	 * Battery Trip bit can be cleared only by app_battery_clearTrippedFlag()
 	 * so assert the flag in st.f untill it be cleared.
@@ -960,6 +984,8 @@ void app_battery_clearTrippedFlag(uint8_t btyId)
  */
 void app_smtbty_proc (void)
 {
+	DEV_CHARGER_REG_ITEM * pItem;
+
 	if (!_s_u8SmtBtyInitFlag)
 		return;
 
@@ -972,6 +998,7 @@ void app_smtbty_proc (void)
 		 */
 
 		APP_BATTERY_INSTANCE * pBat = &_s_batIns[btyId];
+		bool bat_refresh = false;
 
 		/* pre processing */
 		if (_s_smtbty_callBacks.pfnPreProcessing)
@@ -996,7 +1023,8 @@ void app_smtbty_proc (void)
 				pBat->btyFlag.u32flag = 0;
 				pBat->btyFlag.f.connected = 1;
 				pBat->u32ErrCnt = 0;
-
+				bat_refresh = true;
+				
 				/* Update the battery connect MMIO */
 				gs_eSpiMmioSpace[ACPI_CHARGER_STATUS] |=  ACPI_BATTERY_CONNECTED;
 
@@ -1018,7 +1046,8 @@ void app_smtbty_proc (void)
 				_s_smtbty_callBacks.pfnOnBatteryDetach(btyId);
 
 			pBat->btyFlag.f.connected = 0;
-
+			bat_refresh = true;
+			
 			/* Update the battery connect MMIO */
 			gs_eSpiMmioSpace[ACPI_CHARGER_STATUS] &= ~ACPI_BATTERY_CONNECTED;
 
@@ -1029,10 +1058,20 @@ void app_smtbty_proc (void)
 				_s_smtbty_callBacks.pfnChgDisable();
 		} else {
 			static uint8_t u8skippedLoops = 0;
+			static bool inited = false;
 			if (u8skippedLoops++ > 200) {
 				if (_s_smtbty_callBacks.pfnChgDisable)
 				_s_smtbty_callBacks.pfnChgDisable();
 				u8skippedLoops = 0;
+			}
+
+			if (!inited) {
+				/* Update the battery connect MMIO */
+				gs_eSpiMmioSpace[ACPI_CHARGER_STATUS] &= ~ACPI_BATTERY_CONNECTED;
+				pBat->btyFlag.f.connected = 0;
+				/* Notify OS for battery status */
+				ACPI_NotifyHost(ACPI_SCI_BATTERY);
+				inited = true;
 			}
 
 			continue;
@@ -1078,27 +1117,35 @@ void app_smtbty_proc (void)
 		for (uint8_t chgId = 0; chgId < MAX_CHARGER_SUPPORTED; chgId ++) {
 			/* 01. common data */
 			for (uint8_t i = 0; _s_chgBuf[chgId][i].reg != DEV_CHARGER_REG_INVALID; i ++) {
-				DEV_CHARGER_REG_ITEM * pItem = &_s_chgBuf[chgId][i];
+				pItem = &_s_chgBuf[chgId][i];
 
 				if (pItem->access.f.autoRefersh && pItem->u32refreshCounter >= APP_SMTBTY_TICK_INTERVAL) {
 					pItem->u32refreshCounter -= APP_SMTBTY_TICK_INTERVAL;
 				}
 
 				if ( pItem->u32refreshCounter < APP_SMTBTY_TICK_INTERVAL && pItem->access.f.autoRefersh ) {
+#if CONFIG_CHARGER_ISL9241
 					dev_isl9241_autoRead(pItem, DEV_CHARGER_ID_TO_PORT(btyId), CHARGER_I2C_ADDRESS);
+#elif CONFIG_CHARGER_MP2764
+					amd_crb_drivers_mp2764_autoRead(pItem, DEV_CHARGER_ID_TO_PORT(btyId), CHARGER_I2C_ADDRESS);
+#endif
 				}
 			}
 			/* 02. platform special data */
 			if (_s_platform_chgBufTable[chgId]) {
 				for (uint8_t i = 0; _s_platform_chgBufTable[chgId][i].reg != DEV_CHARGER_REG_INVALID; i++) {
-					DEV_CHARGER_REG_ITEM * pItem = &_s_platform_chgBufTable[chgId][i];
+					pItem = &_s_platform_chgBufTable[chgId][i];
 
 					if (pItem->access.f.autoRefersh && pItem->u32refreshCounter >= APP_SMTBTY_TICK_INTERVAL) {
 						pItem->u32refreshCounter -= APP_SMTBTY_TICK_INTERVAL;
 					}
 
 					if ( pItem->u32refreshCounter < APP_SMTBTY_TICK_INTERVAL && pItem->access.f.autoRefersh ) {
+#if CONFIG_CHARGER_ISL9241
 						dev_isl9241_autoRead(pItem, DEV_CHARGER_ID_TO_PORT(btyId), CHARGER_I2C_ADDRESS);
+#elif CONFIG_CHARGER_MP2764
+						amd_crb_drivers_mp2764_autoRead(pItem, DEV_CHARGER_ID_TO_PORT(btyId), CHARGER_I2C_ADDRESS);
+#endif
 					}
 				}
 			}
@@ -1131,6 +1178,12 @@ void app_smtbty_proc (void)
 		/* post processing */
 		if (_s_smtbty_callBacks.pfnPostProcessing)
 			_s_smtbty_callBacks.pfnPostProcessing(btyId);
+
+		if (bat_refresh) {
+			bat_refresh = false;
+			/* Notify OS for battery status */
+			ACPI_NotifyHost(ACPI_SCI_BATTERY);
+		}
 	}
 }
 
@@ -1142,15 +1195,13 @@ void app_smtbty_proc (void)
 /**
  * @brief Smart battery debug timer callback
  *
+ * @param timer pointer to the timer structure
  */
 static void app_smtbty_dbgCallback(struct k_timer *timer)
 {
 	if (g_smtbty_dbg_flag.f.isEnabled) {
 		if (g_smtbty_dbg_vector.u32remainExecuteTimeInSeconds)
 			g_smtbty_dbg_vector.u32remainExecuteTimeInSeconds --;
-
-		dev_isl9241_i32CacheGet(0, DEV_CHARGER_REG_ChargerOption, &g_smtbty_dbg_vector.u16chargerOption);
-		dev_isl9241_i32CacheGet(0, DEV_CHARGER_REG_ChargerStatus, &g_smtbty_dbg_vector.u16chargerStatus);
 
 		dev_smtbty_i32CacheGet(app_battery_selectedGet(), DEV_SMTBTY_REG_AbsoluteStateOfCharge, &g_smtbty_dbg_vector.u16absoluteStateOfCharge);
 		dev_smtbty_i32CacheGet(app_battery_selectedGet(), DEV_SMTBTY_REG_RelativeStateOfCharge, &g_smtbty_dbg_vector.u16relativeStateOfCharge);
@@ -1160,7 +1211,6 @@ static void app_smtbty_dbgCallback(struct k_timer *timer)
 
 /**
  * @brief Smart battery debug init
- *
  */
 void app_smtbty_dbgInit(void)
 {
@@ -1258,20 +1308,19 @@ void batterymgmt_thread(void *p1, void *p2, void *p3)
 		k_msleep(period);
 
 		/* Disable it, prio to the entry of the smart battery services. since it has thread yield use case. */
-		if (task_smtbtySlpReady != NULL)
-			*task_smtbtySlpReady &= ~BIT(0);
+		task_status_set(task_smtbtySlpReady, TASK_STASTUS_SLEEP_READY, 0);
 
 		if ((app_pseq_systemState() > SYSTEM_G3_STATE) && (g_batteryIsReadyToGo)) {
 			app_smtbty_proc();
 			board_smtbty_breath_led();
 		}
-
+#if CONFIG_ACDCSWITCH
 		if (app_acDcSwitchHandler()){
-			if (task_smtbtySlpReady != NULL)
-				*task_smtbtySlpReady |= BIT(0);
-		} else {
-			if (task_smtbtySlpReady != NULL)
-				*task_smtbtySlpReady &= ~BIT(0);
+			task_status_set(task_smtbtySlpReady, TASK_STASTUS_SLEEP_READY, 1);
+		} else
+#endif		 
+		{
+			task_status_set(task_smtbtySlpReady, TASK_STASTUS_SLEEP_READY, 0);
 		}
 	}
 }

@@ -88,11 +88,17 @@ config BOARD_THERMAL_LOG_LEVEL
 	  Set log level for board thermal.
 
 config BOARD_SYS_CONFIG_LOG_LEVEL
-	int "board systerm config log level"
+	int "board system config log level"
 	depends on LOG
 	default 2 if EC_DEBUG_LOG
 	default 0
 	help
-	  Set log level for board systerm config.
+	  Set log level for board system config.
+
+config EC_MODULE
+	bool "EC Module"
+	default n
+	help
+	  Indicate if EC run on EC Module.
 
 endmenu

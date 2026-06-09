@@ -4,13 +4,13 @@
  */
 
 
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include "i2c_hub.h"
 #include "board_id.h"
 #include "board_config.h"
 #include "eeprom.h"
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(eeprom, CONFIG_EEPROM_LOG_LEVEL);
 
 /* LAN enable/disable status */
@@ -23,6 +23,10 @@ LOG_MODULE_REGISTER(eeprom, CONFIG_EEPROM_LOG_LEVEL);
 
 #ifndef EEPROM_DRIVER_I2C_ADDR
 #define EEPROM_DRIVER_I2C_ADDR      0x50
+#endif
+
+#ifndef EEPROM_DRIVER_I2C_PORT
+#define EEPROM_DRIVER_I2C_PORT      (I2C_3)
 #endif
 
 #define OFS_MSB(word)  (((word & 0xFF00) >> 8))
@@ -43,7 +47,7 @@ int eeprom_read_byte(uint16_t offset, uint8_t *data)
 	uint8_t ret;
 	uint8_t buf = OFS_MSB(reversedRegister);
 
-	ret = i2c_hub_write_read(I2C_0,
+	ret = i2c_hub_write_read(EEPROM_DRIVER_I2C_PORT,
 			     EEPROM_DRIVER_I2C_ADDR | OFS_LSB(reversedRegister),
 			     &buf, sizeof(buf),
 			     data, 1);
@@ -62,7 +66,7 @@ int eeprom_write_byte(uint16_t offset, uint8_t data)
 	uint8_t ret;
 	uint8_t buf[] = { OFS_LSB(reversedRegister), data };
 
-	ret = i2c_hub_write(I2C_0, buf, sizeof(buf),
+	ret = i2c_hub_write(EEPROM_DRIVER_I2C_PORT, buf, sizeof(buf),
 			EEPROM_DRIVER_I2C_ADDR | OFS_MSB(reversedRegister));
 	if (ret) {
 		LOG_ERR("Fail to write: %d", ret);
@@ -82,7 +86,7 @@ int eeprom_read_word(uint16_t offset, uint16_t *data)
 	uint8_t buf = { OFS_LSB(reversedRegister) };
 	uint8_t rbuf[] = {EEPROM_DEFAULT_DATA, EEPROM_DEFAULT_DATA};
 
-	ret = i2c_hub_write_read(I2C_0,
+	ret = i2c_hub_write_read(EEPROM_DRIVER_I2C_PORT,
 			     EEPROM_DRIVER_I2C_ADDR | OFS_LSB(reversedRegister),
 			     &buf, sizeof(buf),
 			     rbuf, sizeof(rbuf));
@@ -105,7 +109,7 @@ int eeprom_write_word(uint16_t offset, uint16_t data)
 	uint8_t buf[] = { OFS_LSB(reversedRegister),
 		       OFS_MSB(data), OFS_LSB(data) };
 
-	ret = i2c_hub_write(I2C_0, buf, sizeof(buf),
+	ret = i2c_hub_write(EEPROM_DRIVER_I2C_PORT, buf, sizeof(buf),
 			EEPROM_DRIVER_I2C_ADDR | OFS_MSB(reversedRegister));
 	if (ret) {
 		LOG_ERR("Fail to write: %d", ret);
@@ -128,10 +132,10 @@ int eeprom_read_block(uint16_t offset, uint8_t len, uint8_t *data)
 	while (retry) {
 		retry --;
 		ret = 0;
-		ret  = i2c_hub_write (I2C_0, (uint8_t *) &reversedRegister, 2,EEPROM_DRIVER_I2C_ADDR);
+		ret  = i2c_hub_write (EEPROM_DRIVER_I2C_PORT, (uint8_t *) &reversedRegister, 2,EEPROM_DRIVER_I2C_ADDR);
 		if (ret)
 		  continue;
-		ret += i2c_hub_read (I2C_0, data, len,EEPROM_DRIVER_I2C_ADDR);
+		ret += i2c_hub_read (EEPROM_DRIVER_I2C_PORT, data, len,EEPROM_DRIVER_I2C_ADDR);
 		}
 
 	if (len > DATA_MAX_LEN) {
@@ -161,7 +165,7 @@ int eeprom_write_block(uint16_t offset, uint8_t len, uint8_t *data)
 	buf[1] = OFS_MSB(reversedRegister);
 	memcpy(&buf[2], data, len);
 
-	ret = i2c_hub_write(I2C_0, buf, len + sizeof(reversedRegister),
+	ret = i2c_hub_write(EEPROM_DRIVER_I2C_PORT, buf, len + sizeof(reversedRegister),
 			EEPROM_DRIVER_I2C_ADDR );
 	if (ret) {
 		LOG_ERR("Fail to write: %d", ret);

@@ -4,8 +4,8 @@
  */
 
 #include "dev_sbtsi.h"
-#include <drivers/i2c.h>
-#include <logging/log.h>
+#include <zephyr/drivers/i2c.h>
+#include <zephyr/logging/log.h>
 #include "board_config.h"
 #include "i2c_hub.h"
 LOG_MODULE_REGISTER(sbtsi, CONFIG_TMP432_LOG_LEVEL);
@@ -18,7 +18,7 @@ LOG_MODULE_REGISTER(sbtsi, CONFIG_TMP432_LOG_LEVEL);
 #define SBTSI_I2C_PORT I2C_7
 #endif
 
-extern bool espihub_socInZx(void);
+extern bool espihub_socInLP(void);
 
 /* function to access SMU via I2C */
 uint32_t dev_sbtsi_regAccess(bool isRead, uint8_t reg, uint8_t *pData)
@@ -27,7 +27,7 @@ uint32_t dev_sbtsi_regAccess(bool isRead, uint8_t reg, uint8_t *pData)
 	uint32_t ret = 0;
 
 	/* return 0 if enter Zx */
-	if(espihub_socInZx())
+	if(espihub_socInLP())
 		return 0;
 
 	while (retry) {
@@ -60,8 +60,7 @@ uint32_t dev_sbrmi_regAccess(bool isRead, uint8_t slvAddr, uint8_t reg, uint8_t 
 	uint8_t retry = 3;
 	uint32_t ret = 0;
 
-	/* return 0 if enter Zx */
-	if(espihub_socInZx())
+	if(espihub_socInLP())
 			return 0;
 
 	while (retry) {
@@ -84,6 +83,9 @@ uint32_t dev_sbrmi_regAccess(bool isRead, uint8_t slvAddr, uint8_t reg, uint8_t 
 	return ret;
 }
 
+/*
+ * Get temperature as 16-bit value from SB-TSI sensor.
+ */
 TSInumber dev_sbtsi_getTemp16(void)
 {
 	uint8_t Int, Dec;
@@ -96,6 +98,9 @@ TSInumber dev_sbtsi_getTemp16(void)
 	return ret;
 }
 
+/*
+ * Get temperature integer part from SB-TSI sensor.
+ */
 uint8_t dev_sbtsi_getTempInt(void)
 {
 	TSInumber temp = dev_sbtsi_getTemp16();
@@ -107,8 +112,12 @@ uint8_t dev_sbtsi_getTempInt(void)
 #define F_SBI_MB_RETURN_CODE_UNKNOWN_CMD 0x2  // Unknown/Unsupported mailbox message
 #define F_SBI_MB_RETURN_CODE_INVALID_CODE 0x3 // Invalid core is specified in mailbox message parameters
 
-static struct k_mutex _s_mbSerLock;
+K_MUTEX_DEFINE(_s_mbSerLock);
 K_TIMER_DEFINE(sbiTimer, NULL, NULL);
+
+/*
+ * SB-RMI mailbox service function for communication with SMU firmware.
+ */
 uint8_t dev_sbi_mb_service(uint8_t slv, uint8_t cmd, uint32_t *pMsgIn, uint32_t *pMsgOut, uint32_t us_timeout)
 {
 	/*
@@ -252,6 +261,9 @@ uint8_t dev_sbi_mb_service(uint8_t slv, uint8_t cmd, uint32_t *pMsgIn, uint32_t 
 
 #define WRITE_STT_SENSOR_VALUE 0x3A
 
+/*
+ * Write STT sensor value to SMU via SB-RMI mailbox.
+ */
 bool dev_sbi_writeSttSensor(uint8_t slv, uint8_t sensorId, uint16_t u16data)
 {
 	uint32_t msgIn = 0;
@@ -270,6 +282,9 @@ bool dev_sbi_writeSttSensor(uint8_t slv, uint8_t sensorId, uint16_t u16data)
 
 #define READ_PACKAGE_POWER_CONSUMPTION 0x01
 
+/*
+ * Read package power consumption from SMU via SB-RMI mailbox.
+ */
 uint32_t dev_sbi_readPkgPwrConsumption(uint8_t slv)
 {
 	uint32_t msgOut = 0;
@@ -283,6 +298,9 @@ uint32_t dev_sbi_readPkgPwrConsumption(uint8_t slv)
 
 #define WRITE_PEAK_PACKAGE_POWER_LIMIT 0x3C
 
+/*
+ * Write peak package power limit (P3T) to SMU via SB-RMI mailbox.
+ */
 uint32_t dev_sbi_writeP3tLimit(uint8_t slv, uint32_t u32mW)
 {
 	uint32_t msgIn = 0;

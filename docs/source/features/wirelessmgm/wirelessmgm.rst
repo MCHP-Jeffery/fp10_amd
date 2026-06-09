@@ -36,13 +36,7 @@ Definitions
 -  AIM-T - AMD Integrated Management Technology
 -  ASF - Alert Standard Format
 
-
-Document Reference
 ================================
-- https://confluence.amd.com/display/BIOSC/Wireless+Manageability
-- https://devhub.amd.com/wp-content/uploads/Docs/56871_0.82.pdf
-- ``\\bae\public\ChenhuiSun\AIMT\Tool\AMD AIM-T User Guide (Windows) 2022.07.31.docx``
-
 Feature Description
 ================================
 Wireless manageability is a feature where enterprise administrators can monitor, control, and manage a multitude of remote devices through wireless interface without having to be physically near these devices. 
@@ -88,11 +82,6 @@ Specifically, the EC should do the following:
 Initial Feature Program
 ================================
 Strix Halo program is the first to support wireless manageability feature in Zephyr EC.
-
-Firmware Requirements Document Reference
-================================
-https://confluence.amd.com/display/PMA/System+Power+Telemetry+or+Psys
-https://confluence.amd.com/display/CPP/P3t+preliminary+impact+on+notebooks
 
 Feature Implementation Details
 ================================

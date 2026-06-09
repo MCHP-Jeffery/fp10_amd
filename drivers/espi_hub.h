@@ -1,7 +1,7 @@
-/**
-* Copyright (c) 2019 Intel Corporation
-* Modifications copyright (c) 2023 Advanced Micro Devices, Inc.
-*/
+/*****************************************************************************
+ * Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
+ ******************************************************************************
+ */
 /**
  * @brief eSPI hub APIs.
  *
@@ -10,9 +10,16 @@
 #ifndef __ESPI_HUB_H__
 #define __ESPI_HUB_H__
 
-#include <drivers/espi.h>
+#include <zephyr/drivers/espi.h>
 #include "system.h"
+/* SoC-specific eSPI helper header (espi_udc_status, espi_xec_* prototypes).
+ * The two headers are content-identical; pick the one on this build's include
+ * path so a MEC build does not depend on the drivers/nuvoton/ directory. */
+#ifdef CONFIG_SOC_FAMILY_MEC
 #include "mchp_espi.h"
+#else
+#include "nuvoton_espi.h"
+#endif
 
 #define ESPI_WAIT_TRUE            1u
 
@@ -20,16 +27,16 @@
 
 /* Minimum and maximum eSPI frequencies */
 #define MIN_ESPI_FREQ             20u
-#define MAX_ESPI_FREQ             20u
+#define MAX_ESPI_FREQ             66u
 
 #define MAX_ACPI_HANDLERS         2u
 #define MAX_PERIPH_HANDLERS       2u
 
 /* TODO: Check if we can replace these macros */
-#ifdef CONFIG_SOC_FAMILY_MEC
+#define E8042_ISR_DATA_POS	8U
+#define E8042_ISR_CMD_DATA_POS	0U
 #define KBC_IBF_DATA(x)           (((x) >> E8042_ISR_DATA_POS) & 0xFFU)
 #define KBC_CMD_DATA(x)           ((x) & 0xFU)
-#endif
 
 /* TODO: Replace these macros with Zephyr byte order */
 #define ESPI_PERIPHERAL_TYPE(x)   ((x) & 0x0000FFFF)
@@ -38,25 +45,15 @@
 /* Map port to OCB index */
 #define ESPI_VW_SIGNAL_OCB_USBC_INDEX(x)	(ESPI_VWIRE_SIGNAL_OCB_0 + x)
 
-
-typedef uint8_t (*espi_priority_handler_t)(void);
 typedef void (*espi_acpi_handler_t)(void);
 typedef void (*espi_warn_handler_t)(uint8_t status);
 typedef void (*espi_state_handler_t)(uint32_t signal, uint32_t status);
 typedef void (*espi_kbc_handler_t)(uint8_t data, uint8_t status);
-#ifdef CONFIG_SOC_SERIES_MEC172X
 typedef void (*espi_postcode_handler_t)(uint8_t port_index, uint8_t code);
-#else
-typedef void (*espi_postcode_handler_t)(uint32_t code);
-#endif
+
 
 #define	ESPIHUB_VW_LOW	0
 #define	ESPIHUB_VW_HIGH	1
-
-#define ESPIHUB_EVT_FA_READY          (1 << 0)
-#define ESPIHUB_EVT_FA_NOT_READY      (1 << 4)
-#define ESPIHUB_EVT_VW_PLTRST_H       (1 << 1)
-#define ESPIHUB_EVT_VW_READY          (1 << 2)
 
 enum espihub_handler {
 	ESPIHUB_RESET_WARNING,
@@ -82,10 +79,10 @@ struct espihub_context {
 	struct espi_callback vw_rdy_cb;
 	struct espi_callback vw_cb;
 	struct espi_callback p80_cb;
-#ifdef CONFIG_ESPI_PERIPHERAL_8042_KBC
+#if CONFIG_ESPI_PERIPHERAL_8042_KBC
 	struct espi_callback kbc_cb;
 #endif
-#ifdef CONFIG_ESPI_OOB_CHANNEL_RX_ASYNC
+#if CONFIG_ESPI_OOB_CHANNEL_RX_ASYNC
 	struct espi_callback oob_cb;
 #endif
 	uint8_t espi_rst_sts;
@@ -342,45 +339,21 @@ int espihub_read_flash(struct espi_flash_packet *pckt);
 int espihub_erase_flash(struct espi_flash_packet *pckt);
 
 /**
- * @brief return if system in Zx status.
+ * @brief return if system in the Soc low power state.
  *
- * This routine provides an interface to return the Zx status
+ * This routine provides an interface to return Soc low power state
  *
  * @retval -true: system in Zx status
  */
-bool espihub_socInZx(void);
+bool espihub_socInLP(void);
 
 /**
- * @brief reset the Zx status flag
+ * @brief Reset the low power state flag
  *
- * reset Zx status flag. Should be called in power on reset and system reset.
+ * Reset low power state flag. Should be called in power on reset and system reset.
  *
  */
 void espihub_onReset(void);
-
-/**
- * @brief assert the event for VW PLTRST high
- *
- */
-void espihub_evtVwPltRstH(void);
-
-/**
- * @brief assert the event for flash access not ready
- *
- */
-void espihub_evtFaNotReady(void);
-
-/**
- * @brief assert the event for flash access ready
- *
- */
-void espihub_evtFaReady(void);
-
-/**
- * @brief assert the event for vw ready
- *
- */
-void espihub_evtVwReady(void);
 
 /**
  * @brief assert two vw after FA/FW Ready and PLTRST high
@@ -390,7 +363,7 @@ void espihub_evtVwReady(void);
  */
 void espihub_onBothFaVwChReady(void);
 
-#ifdef CONFIG_UDC_MANAGEMENT
+#if CONFIG_UDC_MANAGEMENT
 typedef uint8_t (*espi_get_udc_init_status_handler_t)(void);
 /**
  * @brief Add handler for getting udc init status. 
@@ -427,7 +400,7 @@ int espihub_mimic_tx_buffer_empty(void);
 int espihub_set_udc_init_status(espi_udc_status status);
 #endif/* CONFIG_UDC_MANAGEMENT */
 
-#ifdef CONFIG_KSCAN_EC
+#if CONFIG_KSCAN_EC
 typedef uint8_t (*espi_S0i3SelfRestore_handler_t)(void);
 /**
  * @brief Add handler for s0i3 self restore. 
@@ -438,5 +411,19 @@ typedef uint8_t (*espi_S0i3SelfRestore_handler_t)(void);
  */
 int espihub_add_S0i3SelfRestore_handler(espi_S0i3SelfRestore_handler_t handler);
 #endif/* CONFIG_KSCAN_EC */
+
+/**
+ * @brief Get saf boot mode. 
+ *
+ * @retval true if saf boot mode.
+ */
+bool espihub_get_saf_boot_mode(void);
+
+/**
+ * @brief Set saf boot mode. 
+ *
+ * @param mode saf boot mode.
+ */
+void espihub_set_saf_boot_mode(bool mode);
 
 #endif /* __ESPI_HUB_H__ */

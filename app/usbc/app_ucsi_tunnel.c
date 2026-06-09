@@ -4,8 +4,8 @@
  */
 
 #include <errno.h>
-#include <drivers/i2c.h>
-#include <logging/log.h>
+#include <zephyr/drivers/i2c.h>
+#include <zephyr/logging/log.h>
 #include "amd_crb_drivers_ucsi.h"
 #include "amd_crb_drivers_hpi.h"
 #if CONFIG_USBC_TIPD_TPS6599X
@@ -14,12 +14,22 @@
 #if CONFIG_USBC_TIPD_TPS6699X
 #include "amd_crb_drivers_tps6699x.h"
 #endif
+#if CONFIG_USBC_CCGX
 #include "app_ccgx.h"
+#endif
+#if CONFIG_USBC_ITE
+#include "app_ite_pd.h"
+#endif
+#if CONFIG_USBC_RTK
+#include "app_realtek_pd.h"
+#include "amd_crb_drivers_realtek_ucsi.h"
+#endif
 #include "board_config.h"
 #include "app_ucsi_tunnel.h"
 #include "system.h"
 #include "app_usbc_task.h"
 #include "app_acpi.h"
+#include "amd_crb_drivers_ucsi_internal.h"
 
 LOG_MODULE_REGISTER(ucsi_tu, CONFIG_UCSI_TUNNEL_LOG_LEVEL);
 
@@ -42,9 +52,9 @@ bool g_ucsiTunnelEnabled = true;
 g_xUcsiMailBox_ds exchange with UCSI handler (could be pd controller or ec ucsi engine) */
 F_UCSI_MAILBOX * g_xUcsiMailBoxPtr = NULL;  /* upstream   OPM (HOST <-> EC) */
 volatile F_UCSI_MAILBOX g_xUcsiMailBox_ds;  /* downstream PPM (EC <-> device) */
-#if (CONFIG_USBC_CCGX & PD_TRIPPORT_ENABLE)
-uint8_t ucsi_cypd_PrevCommPort = TYPEC_PORT_0_IDX;
-uint8_t ucsi_cypd_resp_cnt = 0;
+#if (CONFIG_USBC_CCGX && PD_TRIPPORT_ENABLE)
+uint8_t ucsi_PrevCommPort = TYPEC_PORT_0_IDX;
+uint8_t ucsi_resp_cnt = 0;
 F_UCSI_MAILBOX g_ucsi_error_status[2];
 bool g_ucsi_error_flag[2];
 #endif
@@ -59,6 +69,9 @@ volatile static bool _s_ucsi_Ppm2OpmTimeout = false;
 
 /* device id */
 volatile static uint8_t _s_ucsi_tunnel_devId = PD_DEVICE_ID_TIx;
+
+void app_ucsi_force_NumConnectors (uint8_t number);
+void app_ucsi_force_ConnectorChangeIndicator (uint8_t chipID);
 
 /**
  * app_ucsi_tunnel_isSupported
@@ -93,145 +106,10 @@ uint8_t app_ucsi_tunnel_readDevID(void)
 	return _s_ucsi_tunnel_devId;
 }
 
-/**
- * app_ucsi_tunnel_init
- *
- * @param [in]         deviceID;     pd device id
- * @param [in]  pUcsiMailBoxBuf;     ucsi sharing buffer pointer
- *
- * @note
- *  Initiate ucsi feature
- */
-void app_ucsi_tunnel_init (uint8_t deviceID, F_UCSI_MAILBOX * pUcsiMailBoxBuf)
-{
-	g_xUcsiMailBoxPtr = pUcsiMailBoxBuf; // upstream	OPM (HOST <-> EC)
-
-	/* Empty ucsi tunnel mailbox */
-	memset((void *)g_xUcsiMailBoxPtr, 0,  sizeof(F_UCSI_MAILBOX));
-	memset((void *)&g_xUcsiMailBox_ds, 0, sizeof(g_xUcsiMailBox_ds));
-	LOG_DBG("Size of F_UCSI_MAILBOX is %d", sizeof(F_UCSI_MAILBOX));
+/***************************************************************************/
+/**                         IFX PD Module UCSI                            **/
+/***************************************************************************/
 #if CONFIG_USBC_CCGX
-	ucsi_cypd_PrevCommPort = TYPEC_PORT_0_IDX;
-#endif	
-	if (deviceID != 0) {
-		LOG_DBG("UCSI ID %d", deviceID);
-		app_ucsi_tunnel_writeDevID(deviceID);
-	}
-	else {
-		LOG_DBG("UCSI ID default %d", PD_DEVICE_ID_TIx);
-	}
-	
-#if CONFIG_USBC_CCGX
-	/* Init ucsi for CCGx pd controller */
-	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_CCGx) {
-		bool isPortEnabled;
-		
-#if PD_TRIPPORT_ENABLE
-		isPortEnabled = (app_ucsi_tunnel_start(0) & app_ucsi_tunnel_start(1));
-#else
-		isPortEnabled = app_ucsi_tunnel_start(0);
-#endif
-
-		if (isPortEnabled) {
-			/* read VERSION and CCI to both g_xUcsiMailBoxPtr and g_xUcsiMailBox_ds */
-			app_ucsi_tunnel_ReadVersion();
-		}
-
-		if (g_xUcsiMailBox_ds.version == 0x0000 &&
-			g_xUcsiMailBox_ds.CCI == 0x00000000) {
-			g_isUcsiSupported = false;
-		} else {
-			g_isUcsiSupported = true;
-		}
-
-		LOG_DBG("UCSI supported flag: %s", g_isUcsiSupported ? "Yes" : "No");
-	}
-#endif
-
-#if CONFIG_EC_UCSI_ENABLE
-	/* Init ucsi for TI pd controller */
-	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_TIx) {
-		/* Init the ec ucsi feature */
-		amd_crb_drivers_ec_ucsi_init();
-		/* Read the supported alt mode info */	
-		amd_crb_drivers_tps_altModeInfo(TYPEC_PORT_0_IDX);
-		amd_crb_drivers_tps_devSrcCapInfo(TYPEC_PORT_0_IDX, 1);
-		/* Refrash the current src and snk cap */
-		amd_crb_drivers_tps_refreashDevSnkCapCurrent(TYPEC_PORT_0_IDX);
-		amd_crb_drivers_tps_refreashDevSrcCapCurrent(TYPEC_PORT_0_IDX);
-#if PD_DUALPORT_ENABLE
-		/* Read the supported alt mode info */
-		amd_crb_drivers_tps_altModeInfo(TYPEC_PORT_1_IDX);
-		amd_crb_drivers_tps_devSrcCapInfo(TYPEC_PORT_1_IDX, 1);
-		/* Refrash the current src and snk cap */
-		amd_crb_drivers_tps_refreashDevSnkCapCurrent(TYPEC_PORT_1_IDX);
-		amd_crb_drivers_tps_refreashDevSrcCapCurrent(TYPEC_PORT_1_IDX);
-#endif
-#if PD_TRIPPORT_ENABLE
-		/* Read the supported alt mode info */
-		amd_crb_drivers_tps_altModeInfo(TYPEC_PORT_2_IDX);
-		amd_crb_drivers_tps_devSrcCapInfo(TYPEC_PORT_2_IDX, 1);
-		/* Refrash the current src and snk cap */
-		amd_crb_drivers_tps_refreashDevSnkCapCurrent(TYPEC_PORT_2_IDX);
-		amd_crb_drivers_tps_refreashDevSrcCapCurrent(TYPEC_PORT_2_IDX);
-#endif
-#if UCSI_REV_1_1_ENABLE 	
-		/* Read default src and snk cap */
-		amd_crb_drivers_tps_devSnkCapInfo(TYPEC_PORT_0_IDX, 1);
-#if PD_DUALPORT_ENABLE
-		amd_crb_drivers_tps_devSnkCapInfo(TYPEC_PORT_1_IDX, 1);
-#endif
-#if PD_TRIPPORT_ENABLE
-		amd_crb_drivers_tps_devSnkCapInfo(TYPEC_PORT_2_IDX, 1);
-#endif
-
-#endif /* UCSI_REV_1_1_ENABLE */
-		app_ucsi_tunnel_ReadVersion();
-		g_isUcsiSupported = true;
-		LOG_DBG("UCSI supported flag: %s", g_isUcsiSupported ? "Yes" : "No");
-	}
-#endif /* CONFIG_EC_UCSI_ENABLE */
-}
-
-#if CONFIG_USBC_CCGX
-/**
- * app_ucsi_force_NumConnectors
- *
- * @param [in]         number;    update the connector number
- *
- * @note
- * update connector number as the original port number are two in max
- */
-void app_ucsi_force_NumConnectors (uint8_t number)
-{
-	/* over write get_capability bNumConnectors */
-	if (g_xUcsiMailBox_ds.ctrl.u8Ctrl[0] == UCSI_CMD_GET_CAPABILITY) {
-		g_xUcsiMailBox_ds.msgIn.u8Buf[4] = number;
-		LOG_DBG("Force bNumConnectors: %x, %x, %x, %x", g_xUcsiMailBox_ds.msgIn.u32Buf[0],
-														g_xUcsiMailBox_ds.msgIn.u32Buf[1],
-														g_xUcsiMailBox_ds.msgIn.u32Buf[2],
-													  	g_xUcsiMailBox_ds.msgIn.u32Buf[3]);
-	}
-}
-
-/**
- * app_ucsi_force_ConnectorChangeIndicator
- *
- * @param [in]         chipID;    chip index
- *
- * @note
- * change the connector indicate for chipID 1
- */
-void app_ucsi_force_ConnectorChangeIndicator (uint8_t chipID)
-{
-	if ((chipID == 1) && (g_xUcsiMailBox_ds.CCI & 0xFE)) {
-		/* Change connector change indicator to 3 */
-		g_xUcsiMailBox_ds.CCI &= ~0xFE;
-		g_xUcsiMailBox_ds.CCI |= (0x06); /* 0x02--P0, 0x04--P1, 0x06--P2 */
-		LOG_DBG("Force CCI:%x", g_xUcsiMailBox_ds.CCI);
-	}
-}
-
 /**
  * app_ucsi_writeHpiMailbox
  *
@@ -261,38 +139,38 @@ void app_ucsi_writeHpiTunnel(void)
 	uint8_t portNum;
 
 	/* identify command type: common, single or error */
-	portNum = amd_crb_drivers_ec_ucsi_cypdSelector(&(g_xUcsiMailBox_ds.ctrl.u8Ctrl[0]), ucsi_cypd_PrevCommPort);
+	portNum = amd_crb_drivers_ec_ucsi_cypdSelector(&(g_xUcsiMailBox_ds.ctrl.u8Ctrl[0]), ucsi_PrevCommPort);
 	switch (portNum) {
 		case TYPEC_PORT_0_IDX:
 			app_ucsi_writeHpiMailbox(0);
-			ucsi_cypd_resp_cnt = 1;
+			ucsi_resp_cnt = 1;
 			break;
 		case TYPEC_PORT_1_IDX:
 			app_ucsi_writeHpiMailbox(0);
-			ucsi_cypd_resp_cnt = 1;
+			ucsi_resp_cnt = 1;
 			break;
 		case TYPEC_PORT_2_IDX:
 			/* Adjust the port number */
 			amd_crb_drivers_ec_ucsi_cypdAdjustPort(&(g_xUcsiMailBox_ds.ctrl.u8Ctrl[0]));
 			app_ucsi_writeHpiMailbox(1);
-			ucsi_cypd_resp_cnt = 1;
+			ucsi_resp_cnt = 1;
 			break;
 		case 0xCC: /* common cmd */
 			app_ucsi_writeHpiMailbox(1);
 			app_ucsi_writeHpiMailbox(0);
-			ucsi_cypd_resp_cnt = 2;
+			ucsi_resp_cnt = 2;
 			break;
 		case 0xEE: /* GET_ERROR_STATUS */
 			g_ucsi_error_flag[0] = false;
 			g_ucsi_error_flag[1] = false;
 			app_ucsi_writeHpiMailbox(1);
 			app_ucsi_writeHpiMailbox(0);
-			ucsi_cypd_resp_cnt = 2;
+			ucsi_resp_cnt = 2;
 			break;
 		default:
 			break;
 	}
-	ucsi_cypd_PrevCommPort = portNum;
+	ucsi_PrevCommPort = portNum;
 }
 
 /**
@@ -329,7 +207,7 @@ void app_ucsi_readHpiMailbox (uint8_t chipID)
 void app_ucsi_readHpiTunnel(uint8_t chipID)
 {
 	if (g_isUcsiCycleFinished == false) {
-		uint8_t portNum = amd_crb_drivers_ec_ucsi_cypdSelector(&(g_xUcsiMailBox_ds.ctrl.u8Ctrl[0]), ucsi_cypd_PrevCommPort);
+		uint8_t portNum = amd_crb_drivers_ec_ucsi_cypdSelector(&(g_xUcsiMailBox_ds.ctrl.u8Ctrl[0]), ucsi_PrevCommPort);
 
 		/* previous common command for both CCG6 */
 		if (portNum == 0xCC) {
@@ -364,15 +242,14 @@ void app_ucsi_readHpiTunnel(uint8_t chipID)
 		app_ucsi_readHpiMailbox(chipID);
 	}
 	/* Wait both PD controller get resposne */
-	if (ucsi_cypd_resp_cnt)
-		ucsi_cypd_resp_cnt--;
+	if (ucsi_resp_cnt)
+		ucsi_resp_cnt--;
 
 	/* All resposne read from CYPD */
-	if (ucsi_cypd_resp_cnt == 0) {
+	if (ucsi_resp_cnt == 0) {
 		_s_ucsi_Ppm2OpmFlag = true;
 	}
 }
-
 #if PD_TRIPPORT_ENABLE
 /**
  * app_ucsi_dummy_readHpiMailbox
@@ -385,7 +262,7 @@ void app_ucsi_readHpiTunnel(uint8_t chipID)
 void app_ucsi_dummy_readHpiMailbox (uint8_t chipID)
 {
 	F_UCSI_MAILBOX dummy;
-	
+
 	/* Dummy read the CCG6SF to maintain sequence but not response to OS. */
 	LOG_DBG("      <<<<  CCGx --> dummy");
 	amd_crb_drivers_hpi_ucsiRegAccess(HPI_READ, UCSI_MAILBOX_OFFSET(msgIn),   (void *)&dummy.msgIn,  sizeof(APP_UCSI_MESSAGE), chipID);
@@ -410,6 +287,198 @@ void app_ucsi_error_readHpiMailbox (uint8_t chipID)
 #endif /* PD_TRIPPORT_ENABLE */
 #endif /* CONFIG_USBC_CCGX */
 
+/***************************************************************************/
+/**                         ITE PD Module UCSI                            **/
+/***************************************************************************/
+#if CONFIG_USBC_ITE
+/**
+ * app_ucsi_writeIteMailbox
+ *
+ * @param [in]         chipID;    chip index
+ *
+ * @note
+ * ITE write to mailbox for each chip
+ */
+void app_ucsi_writeIteMailbox (uint8_t chipID)
+{
+	LOG_DBG("      >>>>  g_xUcsiMailBox_ds --> ITEx");
+	/* Note that CONTROL data has always to be written after MESSAGE_OUT data is written */
+	amd_crb_drivers_itex_regAccess(ITE_REG_WRITE, ITEPD_REG_UCSI_MSGOUT, (void *)&g_xUcsiMailBox_ds.msgOut, sizeof(APP_UCSI_MESSAGE), chipID << 1);
+	amd_crb_drivers_itex_regAccess(ITE_REG_WRITE, ITEPD_REG_UCSI_CTRL,   (void *)&g_xUcsiMailBox_ds.ctrl,   sizeof(APP_UCSI_CONTROL), chipID << 1);
+
+	/* Write to ctrl means OPM data is available for CCGx */
+}
+
+/**
+ * app_ucsi_readIteMailbox
+ *
+ * @param [in]         chipID;    chip index
+ *
+ * @note
+ * Ite read to mailbox for each chip
+ */
+void app_ucsi_readIteMailbox (uint8_t chipID)
+{
+	LOG_DBG("      <<<<  ITEx --> g_xUcsiMailBox_ds");
+	amd_crb_drivers_itex_regAccess(ITE_REG_READ, ITEPD_REG_UCSI_MSGIN,   (void *)&g_xUcsiMailBox_ds.msgIn,  sizeof(APP_UCSI_MESSAGE), chipID << 1);
+	amd_crb_drivers_itex_regAccess(ITE_REG_READ, ITEPD_REG_UCSI_CCI,     (void *)&g_xUcsiMailBox_ds.CCI,    sizeof(APP_UCSI_CCI),     chipID << 1);
+
+	/* Force connector number to 3 in Get_Connector_Caap */
+	app_ucsi_force_NumConnectors(3);
+	/* chipID1: Change connector change indicator to 3 */
+	app_ucsi_force_ConnectorChangeIndicator(chipID);
+}
+
+/**
+ * app_ucsi_readIteTunnel
+ *
+ * @param [in]         chipID;    chip index
+ *
+ * @note
+ * ITE read to whole mailbox
+ */
+void app_ucsi_readIteTunnel(uint8_t chipID)
+{
+	if (g_isUcsiCycleFinished == false)
+	{
+		uint8_t portNum = amd_crb_drivers_ec_ucsi_cypdSelector(&(g_xUcsiMailBox_ds.ctrl.u8Ctrl[0]), ucsi_PrevCommPort);
+
+		/* previous common command for both ITEs */
+		if (portNum == 0xCC)
+		{
+			if (chipID == 0)
+			{
+				app_ucsi_readIteMailbox(chipID);
+			}
+			else
+			{
+				/* dummy read chip1 response for common message */
+				app_ucsi_dummy_readIteMailbox(chipID);
+			}
+		}
+		/* previous get_error command */
+		else if (portNum == 0xEE)
+		{
+			g_ucsi_error_flag[chipID] = true;
+			app_ucsi_error_readIteMailbox(chipID);
+			if ((g_ucsi_error_flag[0] == true) && (g_ucsi_error_flag[1] == true))
+			{
+				g_ucsi_error_status[0].CCI |= g_ucsi_error_status[1].CCI;
+				for (uint8_t index = 0; index < (sizeof(g_ucsi_error_status[0].msgIn.u32Buf) >> 2); index++)
+				{
+					g_ucsi_error_status[0].msgIn.u32Buf[index] |= g_ucsi_error_status[1].msgIn.u32Buf[index];
+				}
+				memcpy((void *)&g_xUcsiMailBox_ds.msgIn, (const void *)&g_ucsi_error_status[0].msgIn,  sizeof(APP_UCSI_MESSAGE));
+				memcpy((void *)&g_xUcsiMailBox_ds.CCI,   (const void *)&g_ucsi_error_status[0].CCI,    sizeof(APP_UCSI_CCI));
+			}
+		}
+		/* Single ITEs command, only read one */
+		else
+		{
+			app_ucsi_readIteMailbox(chipID);
+		}
+	}
+	else
+	{
+		/* Initial interrupt, not response */
+		app_ucsi_readIteMailbox(chipID);
+	}
+	/* Wait both PD controller get resposne */
+	if (ucsi_resp_cnt)
+		ucsi_resp_cnt--;
+
+	/* All resposne read from CYPD */
+	if (ucsi_resp_cnt == 0)
+	{
+		_s_ucsi_Ppm2OpmFlag = true;
+	}
+}
+
+/**
+ * app_ucsi_writeIteTunnel
+ *
+ * @note
+ * ITE write to whole mailbox
+ */
+void app_ucsi_writeIteTunnel(void)
+{
+	uint8_t portNum;
+
+	/* identify command type: common, single or error */
+	portNum = amd_crb_drivers_ec_ucsi_cypdSelector(&(g_xUcsiMailBox_ds.ctrl.u8Ctrl[0]), ucsi_PrevCommPort);
+	switch (portNum)
+	{
+		case TYPEC_PORT_0_IDX:
+			app_ucsi_writeIteMailbox(0);
+			ucsi_resp_cnt = 1;
+			break;
+		case TYPEC_PORT_1_IDX:
+			app_ucsi_writeIteMailbox(0);
+			ucsi_resp_cnt = 1;
+			break;
+		case TYPEC_PORT_2_IDX:
+			/* Adjust the port number */
+			amd_crb_drivers_ec_ucsi_cypdAdjustPort(&(g_xUcsiMailBox_ds.ctrl.u8Ctrl[0]));
+			app_ucsi_writeIteMailbox(1);
+			ucsi_resp_cnt = 1;
+			break;
+		case 0xCC: /* common cmd */
+			app_ucsi_writeIteMailbox(1);
+			app_ucsi_writeIteMailbox(0);
+			ucsi_resp_cnt = 2;
+			break;
+		case 0xEE: /* GET_ERROR_STATUS */
+			g_ucsi_error_flag[0] = false;
+			g_ucsi_error_flag[1] = false;
+			app_ucsi_writeIteMailbox(1);
+			app_ucsi_writeIteMailbox(0);
+			ucsi_resp_cnt = 2;
+			break;
+		default:
+			break;
+	}
+	ucsi_PrevCommPort = portNum;
+}
+#if PD_TRIPPORT_ENABLE
+/**
+ * app_ucsi_dummy_readIteMailbox
+ *
+ * @param [in]         chipID;    chip index
+ *
+ * @note
+ * ITEx dummy read from mailbox
+ */
+void app_ucsi_dummy_readIteMailbox (uint8_t chipID)
+{
+	F_UCSI_MAILBOX dummy;
+
+	/* Dummy read the ITE to maintain sequence but not response to OS. */
+	LOG_DBG("      <<<<  ITEx --> dummy");
+	amd_crb_drivers_itex_regAccess(HPI_READ, ITEPD_REG_UCSI_MSGIN,   (void *)&dummy.msgIn,  sizeof(APP_UCSI_MESSAGE), chipID << 1);
+	amd_crb_drivers_itex_regAccess(HPI_READ, ITEPD_REG_UCSI_CCI,     (void *)&dummy.CCI,    sizeof(APP_UCSI_CCI),     chipID << 1);
+}
+
+/**
+ * app_ucsi_error_readIteMailbox
+ *
+ * @param [in]         chipID;    chip index
+ *
+ * @note
+ * ITEx dummy read from mailbox for error status
+ */
+void app_ucsi_error_readIteMailbox (uint8_t chipID)
+{
+	/* Dummy read both ITE PD error info. Then combine them together to response to OS. */
+	LOG_DBG("      <<<<  ITEx --> dummy error");
+	amd_crb_drivers_itex_regAccess(HPI_READ, ITEPD_REG_UCSI_MSGIN,   (void *)&g_ucsi_error_status[chipID].msgIn,  sizeof(APP_UCSI_MESSAGE), chipID << 1);
+	amd_crb_drivers_itex_regAccess(HPI_READ, ITEPD_REG_UCSI_CCI,     (void *)&g_ucsi_error_status[chipID].CCI,    sizeof(APP_UCSI_CCI),     chipID << 1);
+}
+#endif /* PD_TRIPPORT_ENABLE */
+#endif /* CONFIG_USBC_ITE */
+
+/***************************************************************************/
+/**                         TI PD Module UCSI                             **/
+/***************************************************************************/
 #if CONFIG_EC_UCSI_ENABLE
 /**
  * app_ucsi_tunnel_writeECMailbox
@@ -439,9 +508,205 @@ void app_ucsi_tunnel_readECMailbox (void)
 }
 #endif /* CONFIG_EC_UCSI_ENABLE */
 
+/***************************************************************************/
+/**                        RTK PD Module UCSI                             **/
+/***************************************************************************/
+#if CONFIG_USBC_RTK
+/**
+ * app_ucsi_tunnel_writeRtkMailbox
+ *
+ * @note
+ * write EC UCSI regs
+ */
+void app_ucsi_tunnel_writeRtkMailbox (void)
+{
+	LOG_DBG("      >>>>  g_xUcsiMailBox_ds --> RTK");
+	/* Note that CONTROL data has always to be written after MESSAGE_OUT data is written */
+	amd_crb_drivers_rtk_ucsi_regAccess(RTK_REG_WRITE, UCSI_MAILBOX_OFFSET(msgOut), (void *)&g_xUcsiMailBox_ds.msgOut, sizeof(APP_UCSI_MESSAGE));
+	amd_crb_drivers_rtk_ucsi_regAccess(RTK_REG_WRITE, UCSI_MAILBOX_OFFSET(ctrl),   (void *)&g_xUcsiMailBox_ds.ctrl,   sizeof(APP_UCSI_CONTROL));
+}
+
+/**
+ * app_ucsi_tunnel_readRtkMailbox
+ *
+ * @note
+ * read EC UCSI regs
+ */
+void app_ucsi_tunnel_readRtkMailbox (void)
+{
+	LOG_DBG("      <<<<  RTK --> g_xUcsiMailBox_ds");
+	amd_crb_drivers_rtk_ucsi_regAccess(RTK_REG_READ, UCSI_MAILBOX_OFFSET(msgIn),   (void *)&g_xUcsiMailBox_ds.msgIn,  sizeof(APP_UCSI_MESSAGE));
+	amd_crb_drivers_rtk_ucsi_regAccess(RTK_REG_READ, UCSI_MAILBOX_OFFSET(CCI),     (void *)&g_xUcsiMailBox_ds.CCI,    sizeof(APP_UCSI_CCI));
+}
+#endif
+
 /***********************************************************************************/
-/************************ UCSI handler functions ***********************************/
+/**                                 UCSI handler functions                        **/
 /***********************************************************************************/
+
+/**
+ * app_ucsi_tunnel_init
+ *
+ * @param [in]         deviceID;     pd device id
+ * @param [in]  pUcsiMailBoxBuf;     ucsi sharing buffer pointer
+ *
+ * @note
+ *  Initiate ucsi feature
+ */
+void app_ucsi_tunnel_init (uint8_t deviceID, F_UCSI_MAILBOX * pUcsiMailBoxBuf)
+{
+	g_xUcsiMailBoxPtr = pUcsiMailBoxBuf; // upstream	OPM (HOST <-> EC)
+
+	/* Empty ucsi tunnel mailbox */
+	memset((void *)g_xUcsiMailBoxPtr, 0,  sizeof(F_UCSI_MAILBOX));
+	memset((void *)&g_xUcsiMailBox_ds, 0, sizeof(g_xUcsiMailBox_ds));
+	LOG_DBG("Size of F_UCSI_MAILBOX is %d", sizeof(F_UCSI_MAILBOX));
+#if CONFIG_USBC_CCGX
+	ucsi_PrevCommPort = TYPEC_PORT_0_IDX;
+#endif
+	if (deviceID != 0) {
+		LOG_DBG("UCSI ID %d", deviceID);
+		app_ucsi_tunnel_writeDevID(deviceID);
+	}
+	else {
+		LOG_DBG("UCSI ID default %d", PD_DEVICE_ID_TIx);
+	}
+
+#if CONFIG_USBC_CCGX
+	/* Init ucsi for CCGx pd controller */
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_CCGx) {
+		bool isPortEnabled;
+
+#if PD_TRIPPORT_ENABLE
+		isPortEnabled = (app_ucsi_tunnel_start(0) & app_ucsi_tunnel_start(1));
+#else
+		isPortEnabled = app_ucsi_tunnel_start(0);
+#endif
+
+		if (isPortEnabled) {
+			/* read VERSION and CCI to both g_xUcsiMailBoxPtr and g_xUcsiMailBox_ds */
+			app_ucsi_tunnel_ReadVersion();
+		}
+
+		if (g_xUcsiMailBox_ds.version == 0x0000 &&
+			g_xUcsiMailBox_ds.CCI == 0x00000000) {
+			g_isUcsiSupported = false;
+		} else {
+			g_isUcsiSupported = true;
+		}
+
+		LOG_DBG("UCSI supported flag: %s", g_isUcsiSupported ? "Yes" : "No");
+	}
+#endif
+
+#if CONFIG_EC_UCSI_ENABLE
+	/* Init ucsi for TI pd controller */
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_TIx) {
+		/* Init the ec ucsi feature */
+		amd_crb_drivers_ec_ucsi_init();
+		/* Read the supported alt mode info */
+		amd_crb_drivers_tps_altModeInfo(TYPEC_PORT_0_IDX);
+		amd_crb_drivers_tps_devSrcCapInfo(TYPEC_PORT_0_IDX, 1);
+		/* Refrash the current src and snk cap */
+		amd_crb_drivers_tps_refreashDevSnkCapCurrent(TYPEC_PORT_0_IDX);
+		amd_crb_drivers_tps_refreashDevSrcCapCurrent(TYPEC_PORT_0_IDX);
+#if PD_DUALPORT_ENABLE
+		/* Read the supported alt mode info */
+		amd_crb_drivers_tps_altModeInfo(TYPEC_PORT_1_IDX);
+		amd_crb_drivers_tps_devSrcCapInfo(TYPEC_PORT_1_IDX, 1);
+		/* Refrash the current src and snk cap */
+		amd_crb_drivers_tps_refreashDevSnkCapCurrent(TYPEC_PORT_1_IDX);
+		amd_crb_drivers_tps_refreashDevSrcCapCurrent(TYPEC_PORT_1_IDX);
+#endif
+#if PD_TRIPPORT_ENABLE
+		/* Read the supported alt mode info */
+		amd_crb_drivers_tps_altModeInfo(TYPEC_PORT_2_IDX);
+		amd_crb_drivers_tps_devSrcCapInfo(TYPEC_PORT_2_IDX, 1);
+		/* Refrash the current src and snk cap */
+		amd_crb_drivers_tps_refreashDevSnkCapCurrent(TYPEC_PORT_2_IDX);
+		amd_crb_drivers_tps_refreashDevSrcCapCurrent(TYPEC_PORT_2_IDX);
+#endif
+
+		/* Read default src and snk cap */
+		amd_crb_drivers_tps_devSnkCapInfo(TYPEC_PORT_0_IDX, 1);
+#if PD_DUALPORT_ENABLE
+		amd_crb_drivers_tps_devSnkCapInfo(TYPEC_PORT_1_IDX, 1);
+#endif
+#if PD_TRIPPORT_ENABLE
+		amd_crb_drivers_tps_devSnkCapInfo(TYPEC_PORT_2_IDX, 1);
+#endif
+		app_ucsi_tunnel_ReadVersion();
+		g_isUcsiSupported = true;
+		LOG_DBG("UCSI supported flag: %s", g_isUcsiSupported ? "Yes" : "No");
+	}
+#endif /* CONFIG_EC_UCSI_ENABLE */
+
+#if CONFIG_USBC_ITE
+	/* Init ucsi for ITEx pd controller */
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_ITEx) {
+		/* read VERSION and CCI to both g_xUcsiMailBoxPtr and g_xUcsiMailBox_ds */
+		app_ucsi_tunnel_ReadVersion();
+		g_isUcsiSupported = true;
+
+		LOG_DBG("UCSI supported flag: %s", g_isUcsiSupported ? "Yes" : "No");
+	}
+#endif
+
+#if CONFIG_USBC_RTK
+	/* Init ucsi for RTK pd controller */
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_RTKx) {
+
+		/* init rtk ucsi */
+		amd_crb_drivers_rtk_ucsi_init();
+
+		/* read VERSION and CCI to both g_xUcsiMailBoxPtr and g_xUcsiMailBox_ds */
+		app_ucsi_tunnel_ReadVersion();
+
+		g_isUcsiSupported = true;
+		LOG_DBG("UCSI supported flag: %s", g_isUcsiSupported ? "Yes" : "No");
+	}
+#endif
+}
+
+/**
+ * app_ucsi_force_NumConnectors
+ *
+ * @param [in]         number;    update the connector number
+ *
+ * @note
+ * update connector number as the original port number are two in max
+ */
+void app_ucsi_force_NumConnectors (uint8_t number)
+{
+	/* over write get_capability bNumConnectors */
+	if (g_xUcsiMailBox_ds.ctrl.u8Ctrl[0] == UCSI_CMD_GET_CAPABILITY) {
+		g_xUcsiMailBox_ds.msgIn.u8Buf[4] = number;
+		LOG_DBG("Force bNumConnectors: %x, %x, %x, %x", g_xUcsiMailBox_ds.msgIn.u32Buf[0],
+														g_xUcsiMailBox_ds.msgIn.u32Buf[1],
+														g_xUcsiMailBox_ds.msgIn.u32Buf[2],
+													  	g_xUcsiMailBox_ds.msgIn.u32Buf[3]);
+	}
+}
+
+/**
+ * app_ucsi_force_ConnectorChangeIndicator
+ *
+ * @param [in]         chipID;    chip index
+ *
+ * @note
+ * change the connector indicate for chipID 1
+ */
+void app_ucsi_force_ConnectorChangeIndicator (uint8_t chipID)
+{
+#if PD_TRIPPORT_ENABLE
+	if ((chipID == 1) && (g_xUcsiMailBox_ds.CCI & 0xFE)) {
+		/* Change connector change indicator to 3 */
+		g_xUcsiMailBox_ds.CCI &= ~0xFE;
+		g_xUcsiMailBox_ds.CCI |= (0x06); /* 0x02--P0, 0x04--P1, 0x06--P2 */
+		LOG_DBG("Force CCI:%x", g_xUcsiMailBox_ds.CCI);
+	}
+#endif
+}
 
 /**
  * app_ucsi_tunnel_start
@@ -464,7 +729,7 @@ bool app_ucsi_tunnel_start(uint8_t chipID)
 		return false;
 #endif
 #if CONFIG_USBC_CCGX
-	ucsi_cypd_PrevCommPort = TYPEC_PORT_0_IDX;
+	ucsi_PrevCommPort = TYPEC_PORT_0_IDX;
 
 	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_CCGx) {
 		uint8_t returnCodes[] = {HPI_RESP_SUCCESS, HPI_RESP_PD_COMMAND_FAILED, HPI_RESP_UCSI_IS_ALREADY_STARTED};
@@ -669,12 +934,10 @@ void app_ucsi_tunnel_ReadVersion(void)
 		amd_crb_drivers_hpi_ucsiRegAccess(HPI_READ, UCSI_MAILBOX_OFFSET(version), (void *)&g_xUcsiMailBox_ds.version, sizeof(APP_UCSI_VERSION), 0);
 		amd_crb_drivers_hpi_ucsiRegAccess(HPI_READ, UCSI_MAILBOX_OFFSET(CCI),     (void *)&g_xUcsiMailBox_ds.CCI,     sizeof(APP_UCSI_CCI), 0);
 	}
-	else if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_TIx)
 #endif
 
 #if CONFIG_EC_UCSI_ENABLE
-	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_TIx)
-	{
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_TIx) {
 		LOG_DBG("Read EC the UCSI Version");
 		/** Read VERSION and CCI to both g_xUcsiMailBoxPtr-> and g_xUcsiMailBox_ds,
 		 * Note that VERSION only be read in the first time
@@ -684,6 +947,31 @@ void app_ucsi_tunnel_ReadVersion(void)
 	}
 #endif
 
+#if CONFIG_USBC_ITE
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_ITEx) {
+		LOG_DBG("Read ITEx the UCSI Version");
+		/* Read VERSION and CCI to both g_xUcsiMailBoxPtr-> and g_xUcsiMailBox_ds,
+		 * Note that VERSION only be read in the first time
+		 */
+		/* If there are two cypress PD contrllers, the UCSI version should be same. So only read the chip 0 */
+		amd_crb_drivers_itex_regAccess(ITE_REG_READ, ITEPD_REG_UCSI_VRESION, (void *)&g_xUcsiMailBox_ds.version, sizeof(APP_UCSI_VERSION), 0);
+		amd_crb_drivers_itex_regAccess(ITE_REG_READ, ITEPD_REG_UCSI_CCI,     (void *)&g_xUcsiMailBox_ds.CCI,     sizeof(APP_UCSI_CCI),     0);
+
+		/* force version to 2.1.0 0x0210 */
+		g_xUcsiMailBox_ds.version = 0x0210;
+	}
+#endif
+
+#if CONFIG_USBC_RTK
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_RTKx) {
+		LOG_DBG("Read RTK the UCSI Version");
+		/** Read VERSION and CCI to both g_xUcsiMailBoxPtr-> and g_xUcsiMailBox_ds,
+		 * Note that VERSION only be read in the first time
+		 */
+		amd_crb_drivers_rtk_ucsi_regAccess(RTK_REG_READ, UCSI_MAILBOX_OFFSET(version), (void *)&g_xUcsiMailBox_ds.version, sizeof(APP_UCSI_VERSION));
+		amd_crb_drivers_rtk_ucsi_regAccess(RTK_REG_READ, UCSI_MAILBOX_OFFSET(CCI),     (void *)&g_xUcsiMailBox_ds.CCI,     sizeof(APP_UCSI_CCI));
+	}
+#endif
 	/*              desc                                       src                        size                 */
 	memcpy((void *)&g_xUcsiMailBoxPtr->version, (const void *)&g_xUcsiMailBox_ds.version, sizeof(APP_UCSI_VERSION));
 	memcpy((void *)&g_xUcsiMailBoxPtr->CCI,     (const void *)&g_xUcsiMailBox_ds.CCI,     sizeof(APP_UCSI_CCI));
@@ -723,6 +1011,28 @@ bool app_ucsi_tunnel_intHandler (uint8_t chipID)
 	}
 #endif
 
+#if CONFIG_USBC_ITE
+	/* update g_xUcsiMailBox_ds */
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_ITEx) {
+#if PD_TRIPPORT_ENABLE
+		app_ucsi_readIteTunnel(chipID);
+#else
+		app_ucsi_readHpiMailbox(0);
+		_s_ucsi_Ppm2OpmFlag = true;
+#endif
+	}
+#endif
+
+#if CONFIG_USBC_RTK
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_RTKx) {
+		app_ucsi_tunnel_readRtkMailbox();
+		_s_ucsi_Ppm2OpmFlag = true;
+	}
+#endif
+
+	/* Signal USBC task */
+	app_usbc_giveSem();
+
      _s_ucsi_Ppm2OpmTimeout = true;
 	
 	/**
@@ -744,17 +1054,33 @@ void app_ucsi_tunnel_Ppm2Opm (void)
 	if (_s_ucsi_Ppm2OpmFlag) {
 #if CONFIG_USBC_CCGX
 		if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_CCGx) {
-#if (CONFIG_EC_UCSI_ENABLE & PD_TRIPPORT_ENABLE)
-
+#if (CONFIG_EC_UCSI_ENABLE && PD_TRIPPORT_ENABLE)
 			_s_ucsi_Ppm2OpmFlag = false;
 #else
-			_s_Ppm2Opm_Flag = false;
+			_s_ucsi_Ppm2OpmFlag = false;
 #endif
 		}
 #endif
 
 #if CONFIG_EC_UCSI_ENABLE
 		if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_TIx) {
+			_s_ucsi_Ppm2OpmFlag = false;
+		}
+#endif
+
+#if CONFIG_USBC_ITE
+		if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_ITEx)
+		{
+#if (CONFIG_EC_UCSI_ENABLE && PD_TRIPPORT_ENABLE)
+			_s_ucsi_Ppm2OpmFlag = false;
+#else
+			_s_ucsi_Ppm2OpmFlag = false;
+#endif
+		}
+#endif
+
+#if CONFIG_USBC_RTK
+		if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_RTKx) {
 			_s_ucsi_Ppm2OpmFlag = false;
 		}
 #endif
@@ -792,8 +1118,23 @@ void app_ucsi_tunnel_Opm2Ppm (void)
 		if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_TIx) {
 			app_ucsi_tunnel_writeECMailbox();
 		}
-	}
 #endif
+
+#if CONFIG_USBC_ITE
+		if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_ITEx) {
+#if PD_TRIPPORT_ENABLE
+			app_ucsi_writeIteTunnel();
+#else
+			app_ucsi_writeIteMailbox(0);
+#endif
+		}
+#endif
+#if CONFIG_USBC_RTK
+		if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_RTKx) {
+			app_ucsi_tunnel_writeRtkMailbox();
+		}
+#endif
+	}
 }
 
 /**
@@ -809,9 +1150,20 @@ void app_ucsi_tunnel_task(void)
 		amd_crb_drivers_ec_ucsi_task();
 #endif
 	}
-#if (CONFIG_USBC_CCGX)
-	else if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_CCGx) {
+#if CONFIG_USBC_CCGX
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_CCGx) {
 		/* No task need for CCGx */
+	}
+#endif
+
+#if CONFIG_USBC_ITE
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_ITEx) {
+
+	}
+#endif
+#if CONFIG_USBC_RTK
+	if (app_ucsi_tunnel_readDevID() == PD_DEVICE_ID_RTKx) {
+		amd_crb_drivers_rtk_ucsi_task();
 	}
 #endif
 }
@@ -834,8 +1186,13 @@ void app_ucsi_tunnel_hostWriteDone ()
 	
 	if (g_isUcsiCycleFinished == false || _s_ucsi_Ppm2OpmTimeout == true) {
 		/* Workaroud for missing read-done: force read done */
-			amd_crb_drivers_ec_ucsi_acpiReadDone();
-			_s_ucsi_Ppm2OpmTimeout = false;
+#if CONFIG_EC_UCSI_ENABLE
+		amd_crb_drivers_ec_ucsi_acpiReadDone();
+#endif
+#if CONFIG_USBC_RTK
+		amd_crb_drivers_rtk_ucsi_acpiReadDone();
+#endif
+		_s_ucsi_Ppm2OpmTimeout = false;
 	}
 
 	g_isUcsiCycleFinished = false;
@@ -857,7 +1214,12 @@ void app_ucsi_tunnel_hostReadDone ()
 		return;
 
 	LOG_DBG("Receive 0xE1 (READ_DONE) command.");
+#if CONFIG_EC_UCSI_ENABLE
 	amd_crb_drivers_ec_ucsi_acpiReadDone();
+#endif
+#if CONFIG_USBC_RTK
+	amd_crb_drivers_rtk_ucsi_acpiReadDone();
+#endif
 	
 	g_isUcsiCycleFinished = true;
 	_s_ucsi_Ppm2OpmTimeout = false;
@@ -865,4 +1227,3 @@ void app_ucsi_tunnel_hostReadDone ()
 	/* Signal USBC task */
 	app_usbc_giveSem();
 }
-

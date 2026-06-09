@@ -3,11 +3,9 @@
  ******************************************************************************
  */
 
-#include <zephyr.h>
-#include <device.h>
-#include <sys/types.h>
-#include <sys/byteorder.h>
-#include <shell/shell.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/shell/shell.h>
 #include <stdlib.h>
 #include "eeprom.h"
 
@@ -26,6 +24,14 @@ static const struct args_index args_indx = {
 	.pattern = 3,
 };
 
+/**
+ * @brief Shell command handler to read data from EEPROM
+ *
+ * @param shell Pointer to shell instance
+ * @param argc Argument count
+ * @param argv Argument vector containing offset and length
+ * @return 0 on success, negative error code on failure
+ */
 static int cmd_read(const struct shell *shell, size_t argc, char **argv)
 {
 	size_t addr;
@@ -59,12 +65,20 @@ static int cmd_read(const struct shell *shell, size_t argc, char **argv)
 	return 0;
 }
 
+/**
+ * @brief Shell command handler to write data to EEPROM
+ *
+ * @param shell Pointer to shell instance
+ * @param argc Argument count
+ * @param argv Argument vector containing offset and data bytes
+ * @return 0 on success, negative error code on failure
+ */
 static int cmd_write(const struct shell *shell, size_t argc, char **argv)
 {
 	uint8_t wr_buf[CONFIG_AMD_EEPROM_SHELL_BUFFER_SIZE];
 	uint8_t rd_buf[CONFIG_AMD_EEPROM_SHELL_BUFFER_SIZE];
 	unsigned long byte;
-	off_t offset;
+	int offset;
 	size_t len;
 	int err;
 	int i;

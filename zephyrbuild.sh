@@ -8,23 +8,76 @@
 
 PS3="Select which CRB EC you want to build or delete build:"
 select option in \
-"MEC1723 PHX Mayan/Lilac" \
-"MEC1723 STXH Maple" \
-"MEC1723 STX BirmanPlus" \
+"NPCX4MNX MDS Plum" \
+"NPCX4MNX MDS Plum EC Module" \
+"NPCX4MNX MDS Dorne" \
+"NPCX4MNX MDS Aeris" \
+"NPCX4MNX BOOT" \
+"MEC1753 MDS Plum" \
+"AI CHECK" \
 "Delete Build" \
 "Exit"
 do
     case $option in
     "Exit")
         break;;
-    "MEC1723 PHX Mayan/Lilac")
-        export board=mec1723_phxmayanlilac
+    "NPCX4MNX MDS Plum")
+        export board=npcx4mnx_mdsplum
+	if [ T"$board" != T"" ];then
+    	cd ./boards/nuvoton/$board/
+   	 . ./gen_ioexptable.sh
+   	 . ./gen_nativegpio.sh
+   	 cd ../../..
+	westbuildnpcx4mnx $board $PWD
+	fi
         break;;
-    "MEC1723 STXH Maple")
-        export board=mec1723_stxhmaple
+    "MEC1753 MDS Plum")
+        export board=mec1753_mdsplum
+	if [ T"$board" != T"" ];then
+    	cd ./boards/microchip/$board/
+   	 . ./gen_ioexptable.sh
+   	 . ./gen_nativegpio.sh
+   	 cd ../../..
+	westbuildmec1753 $board $PWD
+	fi
         break;;
-    "MEC1723 STX BirmanPlus")
-        export board=mec1723_stxbirmanplus
+    "NPCX4MNX MDS Plum EC Module")
+        export board=npcx4mnx_mdsplum_ecmodule
+	if [ T"$board" != T"" ];then
+    	cd ./boards/nuvoton/$board/
+   	 . ./gen_nativegpio.sh
+   	 cd ../../..
+	westbuildnpcx4mnx $board $PWD
+	fi
+        break;;
+    "NPCX4MNX MDS Dorne")
+        export board=npcx4mnx_mdsdorne
+	if [ T"$board" != T"" ];then
+    	cd ./boards/nuvoton/$board/
+   	 . ./gen_ioexptable.sh
+   	 . ./gen_nativegpio.sh
+   	 cd ../../..
+	westbuildnpcx4mnx $board $PWD
+	fi
+        break;;
+    "NPCX4MNX MDS Aeris")
+        export board=npcx4mnx_mdsaeris
+	if [ T"$board" != T"" ];then
+    	cd ./boards/nuvoton/$board/
+   	 . ./gen_ioexptable.sh
+   	 . ./gen_nativegpio.sh
+   	 cd ../../..
+	westbuildnpcx4mnx $board $PWD
+	fi
+        break;;
+    "NPCX4MNX BOOT")
+        export board=npcx4mnx_boot
+	if [ T"$board" != T"" ];then
+	westbuildnpcx4mnxboot $board $PWD
+	fi
+        break;;
+    "AI CHECK")
+	python3 ./EC_AI_CODE_CHECK.py
         break;;
     "Delete Build")
         westclean
@@ -35,13 +88,5 @@ do
 esac
 done
 
-if [ T"$board" != T"" ];then
-cd ./boards/microchip/$board/
-. ./gen_ioexptable.sh
-. ./gen_nativegpio.sh
-cd ../../..
-cp ./boards/microchip/$board/spi_cfg.ini ./rom/mec1723/spi_cfg.ini
-cp ./boards/microchip/$board/filecopy.py ./rom/mec1723/filecopy.py
-westbuild1723 $board $PWD
-fi
+
 

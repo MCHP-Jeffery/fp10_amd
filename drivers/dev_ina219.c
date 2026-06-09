@@ -4,11 +4,11 @@
  */
 
 #include "dev_ina219.h"
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "board_config.h"
 #include <dev_utility.h>
 #include "i2c_hub.h"
-
+#include "debug_info.h"
 LOG_MODULE_REGISTER(INA219, CONFIG_INA219_LOG_LEVEL);
 
 #ifndef INA219_I2C_PORT
@@ -29,6 +29,9 @@ uint16_t ina219_calValue = 0;
 uint32_t ina219_current_LSB_uA = 200;
 uint32_t ina219_power_LSB_mW = 4;
 
+/**
+ * @brief Access INA219 register via I2C with retry mechanism
+ */
 uint32_t dev_ina219_regAccess(bool isRead, uint8_t reg, void * pData, uint8_t dataLen)
 {
 	uint8_t retry = 3;
@@ -47,7 +50,7 @@ uint32_t dev_ina219_regAccess(bool isRead, uint8_t reg, void * pData, uint8_t da
 #if (CONFIG_LOG)
 		switch (dataLen) {
 			case 1:
-				LOG_DBG("Acc INA219	%s [%02X], a(%d), u8  (0x%02X, %d", isRead ? "R" : "W", reg, ret, *((uint8_t *)pData), *((uint8_t *)pData));
+				LOG_DBG("Acc INA219	%s [%02X], a(%d), u8  (0x%02X, %d)", isRead ? "R" : "W", reg, ret, *((uint8_t *)pData), *((uint8_t *)pData));
 				break;
 			case 2:
 				LOG_DBG("Acc INA219	%s [%02X], a(%d), u16 (0x%04X, %d)", isRead ? "R" : "W", reg, ret, *((uint16_t *)pData), *((uint16_t *)pData));
@@ -68,12 +71,16 @@ uint32_t dev_ina219_regAccess(bool isRead, uint8_t reg, void * pData, uint8_t da
 				return ret;
 	}
 	if (!retry) {
+		info_value_increase(INFO_I2C_INA219, 1);
 		LOG_ERR("[!!Fatal error!!] on %s INA219x[%02X], ret %d", isRead ? "R" : "W", reg, ret);
 	}
 
 	return ret;
 }
 
+/**
+ * @brief Calibrate INA219 based on shunt resistor value
+ */
 void dev_ina219_calibrate(DEV_INA219_EM_RSHUNT rshunt)
 {
 	uint16_t u16Cfg = 0;
@@ -100,6 +107,9 @@ void dev_ina219_calibrate(DEV_INA219_EM_RSHUNT rshunt)
 	dev_ina219_regAccess(0, INA219_REG_CONFIG, &u16Cfg, 2);
 }
 
+/**
+ * @brief Get bus voltage in millivolts
+ */
 uint32_t dev_ina219_GetVoltage_mV()
 {
 	uint16_t tmp = 0;
@@ -115,6 +125,9 @@ uint32_t dev_ina219_GetVoltage_mV()
 	return ret;
 }
 
+/**
+ * @brief Get current in microamperes
+ */
 uint32_t dev_ina219_GetCurrent_uA()
 {
 	uint16_t tmp = 0;
@@ -129,6 +142,9 @@ uint32_t dev_ina219_GetCurrent_uA()
 	return ret;
 }
 
+/**
+ * @brief Get power in milliwatts
+ */
 uint32_t dev_ina219_GetPower_mW()
 {
 	uint16_t tmp = 0;

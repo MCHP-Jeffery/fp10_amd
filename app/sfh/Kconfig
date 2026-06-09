@@ -17,3 +17,12 @@ config SFH_LOG_LEVEL
 	help
 	  Set log level for sfh.
 
+config SFH_WAIE_LOG_LEVEL
+	int "sfh log level"
+	depends on SFH
+	depends on LOG
+	default 2 if EC_DEBUG_LOG
+	default 0
+	help
+	  Set log level for sfh.
+

@@ -7,7 +7,7 @@
 #ifndef __U_NUMBERS_H__
 #define __U_NUMBERS_H__
 
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 
 typedef int16_t Tnumber;
 typedef float   TtempFlt;

@@ -1,8 +1,6 @@
 # Kconfig - Config options for EC FW peripheral management
 #
-# Copyright (c) 2021 Intel Corporation
-#
-# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
 #
 
 config PERIPHERAL_MANAGEMENT
@@ -15,7 +13,7 @@ config PERIPHERAL_MANAGEMENT
 
 config PERIPHERAL_BTN_DEBOUNCE_TIME
 	int "Switches/button debounce time"
-	default 5
+	default 10
 	depends on PERIPHERAL_MANAGEMENT
 	help
 	  Indicate time in milliseconds used to debounce buttons
@@ -23,7 +21,7 @@ config PERIPHERAL_BTN_DEBOUNCE_TIME
 
 config PERIPHERAL_AC_PRENT_DEBOUNCE_TIME
 	int "AC adapter present debounce time"
-	default 5
+	default 10
 	depends on PERIPHERAL_MANAGEMENT
 	help
 	  Indicate time in milliseconds used to debounce AC adapter present.
@@ -37,14 +35,14 @@ config PERIPHERAL_UART_DONGLE_DEBOUNCE_TIME
 	  
 config PERIPHERAL_BAT_INT_DEBOUNCE_TIME
 	int "Bat in debounce time"
-	default 5
+	default 10
 	depends on PERIPHERAL_MANAGEMENT
 	help
 	  Indicate time in milliseconds used to debounce Bat in.
 
 config PERIPHERAL_CHG_OK_DEBOUNCE_TIME
 	int "chg ok debounce time"
-	default 5
+	default 50
 	depends on PERIPHERAL_MANAGEMENT
 	help
 	  Indicate time in milliseconds used to debounce chg ok.
@@ -118,6 +116,13 @@ config PERIPHERAL_CHG_PROCHOT2_DEBOUNCE_TIME
 	depends on PERIPHERAL_MANAGEMENT
 	help
 	  Indicate time in milliseconds used to debounce charger prochot2.
+
+config PERIPHERAL_MEM_PMIC_PG_DEBOUNCE_TIME
+	int "mem pmic power good debounce time"
+	default 5
+	depends on PERIPHERAL_MANAGEMENT
+	help
+	  Indicate time in milliseconds used to debounce mem pmic power good.
 
 config PERIPHERAL_LOG_LEVEL
 	int "Peripheral log level"

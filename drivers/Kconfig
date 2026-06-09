@@ -76,7 +76,7 @@ config ESPI_PERIPHERAL_MMIO_TO_SRAM
 config MMIO_DECODE_RANGE
 	hex "eSPI mmio decode range"
 	depends on ESPI_PERIPHERAL_MMIO_TO_SRAM
-	default 0xFEC20200
+	default 0xFEEC2000
 	help
 	  The eSPI mmios decode range. This setting must be the same as host's.
 
@@ -88,8 +88,8 @@ config MMIO_ACCESS
 	  [7:4] for ram size, 0: 1B, 1: 2B, 8:256B. [2:1] 3: read and write, 
 	  2: write only, 1: read only, 0: no access. [0]: valid bit only for EC
 	  SRAM setting. 
-endmenu
 
+endmenu
 
 menu "EC basic drivers logging control"
 
@@ -165,12 +165,12 @@ config LM95234_LOG_LEVEL
 	help
 	  Set log level for LM95234 temperature sensor driver.
 
-config MP2845_LOG_LEVEL
-	int "MP2845 driver log level"
+config SVI3_LOG_LEVEL
+	int "SVI3 driver log level"
 	depends on LOG
 	default 2
 	help
-	  Set log level for MP2845 svi controller driver.
+	  Set log level for SVI3 controller driver.
 
 config MP2945_LOG_LEVEL
 	int "MP2945 driver log level"
@@ -263,7 +263,15 @@ config ACPIPLANES_LOG_LEVEL
 	default 0
 	help
 	  Set log level for acpiplanes driver.
-
+	  
+config RAA_LOG_LEVEL
+	int "raa PD module regulator driver log level"
+	depends on LOG
+	default 2 if EC_DEBUG_LOG
+	default 0
+	help
+	  Set log level for raa pd module 48V to 20V regulator driver.
+	  
 endmenu
 
 menu "USBC Power Delivery drivers"
@@ -286,15 +294,20 @@ config USBC_TIPD_TPS6699X
 	help
 	  Inlcude the TIPD related drivers 
 
+config USBC_ITEPD
+	bool "Enable ITE PD drivers"
+	default y
+	help
+	  Inlcude the ITE PD related drivers 
+	  
+config USBC_RTKPD
+	bool "Enable RTK PD drivers"
+	default y
+	help
+	  Inlcude the RTK PD related drivers
+
 config TPS_LOG_LEVEL
 	int "TPS driver log level"
-	default 2 if EC_DEBUG_LOG
-	default 0
-	help
-	  Set log level for TPS driver.
-	  
-config RAA_LOG_LEVEL
-	int "RAA driver log level"
 	default 2 if EC_DEBUG_LOG
 	default 0
 	help
@@ -307,12 +320,33 @@ config HPI_LOG_LEVEL
 	help
 	  Set log level for HPI driver.
 	  
+config ITE_LOG_LEVEL
+	int "ite pd driver log level"
+	default 2 if EC_DEBUG_LOG
+	default 0
+	help
+	  Set log level for ite pd driver.
+	  
+config RTK_LOG_LEVEL
+	int "rtk pd driver log level"
+	default 2 if EC_DEBUG_LOG
+	default 0
+	help
+	  Set log level for rtk pd driver.
+	  
 config SPI_FLASH_LOG_LEVEL
 	int "SPI Flash driver log level"
 	default 2 if EC_DEBUG_LOG
 	default 0
 	help
 	  Set log level for spi flash driver.
+
+config MODBUSRTU_LOG_LEVEL
+	int "modbus rtu driver log level"
+	default 2 if EC_DEBUG_LOG
+	default 0
+	help
+	  Set log level for modbus rtu.
 	  
 config EC_UCSI_LOG_LEVEL
 	int "EC ucsi driver log level"
@@ -323,9 +357,24 @@ config EC_UCSI_LOG_LEVEL
 	  
 config EC_UCSI_ENABLE
 	int "EC UCSI driver enable/disable"
+	depends on USBC_4CC
 	default 1
 	help
 	  Set the EC UCSI support for TI PD controller enable or disable
+	  
+config RTK_UCSI_LOG_LEVEL
+	int "rtk ucsi driver log level"
+	default 2 if EC_DEBUG_LOG
+	default 0
+	help
+	  Set log level for rtk ucsi driver.
+	  
+config RTK_UCSI_ENABLE
+	int "RTK UCSI driver enable/disable"
+	depends on USBC_RTKPD
+	default 1
+	help
+	  Set the RTK UCSI support for RTK PD controller enable or disable
 	  
 endmenu
 
@@ -339,4 +388,64 @@ config ADC_SENSORS_LOG_LEVEL
 	help
 	  Set log level for thermal sensor driver.
 
+endmenu
+
+menu "EC optional drivers"
+
+config MODBUSRTU
+	bool "modbus rtu driver"
+	default y
+	help
+	  Inlcude the Modbus rtu driver.
+endmenu
+
+menu "OOB message management drivers logging control"
+config OOB_MSG_MNGR
+	bool "Enable OOB manager support"
+	default n
+	help
+	  Enable EC support for OOB manager eSPI hub extension to tunnel all
+	  the OOB traffic through OOB manager APIs.
+
+config OOB_RPMC_LOG_LEVEL
+	int "EC RPMC over eSPI OOB log level"
+	default 2 if EC_DEBUG_LOG
+	default 0
+	help
+	  Set log level for ec RPMC over eSPI OOB driver.
+
+config OOB_MISC_LOG_LEVEL
+	int "EC MISC over eSPI OOB log level"
+	default 2 if EC_DEBUG_LOG
+	default 0
+	help
+	  Set log level for ec MISC over eSPI OOB driver.
+	  
+config OOB_RPMC_ROM_LOG_LEVEL
+	int "EC RPMC ROM log level"
+	default 2 if EC_DEBUG_LOG
+	default 0
+	help
+	  Set log level for ec RPMC ROM driver.
+	  
+config OOB_MSG_LOG_LEVEL
+	int "EC OOB message log level"
+	default 2 if EC_DEBUG_LOG
+	default 0
+	help
+	  Set log level for ec OOB message management driver.	  
+endmenu
+
+menu "EC select the charger chip"
+config CHARGER_ISL9241
+	bool "charger driver"
+	default y
+	help
+	  Enable the charger ISL9241
+	  
+config CHARGER_MP2764
+	bool "charger driver"
+	default n
+	help
+	  Enable the charger MP2764
 endmenu

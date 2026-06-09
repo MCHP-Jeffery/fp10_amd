@@ -28,11 +28,6 @@ Definitions
 
 Document Reference
 ================================
-- https://confluence.amd.com/display/SCEPI/APML
-- https://confluence.amd.com/display/SERVERDEBUG/APML+Mailbox+Command+Enablement
-- https://devhub.amd.com/search/57203/ 
-- https://confluence.amd.com/display/AVD/APML+knowledge
-- https://confluence.amd.com/display/AVD/APML
 - System Management Bus (SMBus) specification. www.smbus.org.
 - The I2C-Bus Specification. www.semiconductors.philips.com/products/interface_control/i2c/
 
@@ -115,8 +110,6 @@ Feature Verification Environment
 
 Feature Verification Environment
 ================================
-
-https://confluence.amd.com/display/ES/APML+Verification+for+Embedded
 
 APML Normal Testing
 

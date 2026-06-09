@@ -4,7 +4,7 @@
  */
 #ifndef __MCHP_SLEEP_H__
 #define __MCHP_SLEEP_H__
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 typedef enum
 {
     SLP_SYSTEM_LIGHT_SLEEP = 0,

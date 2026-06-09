@@ -16,7 +16,7 @@ BoardID = 0
 [IMAGE "0"]
 ImageLocation = 0x81000
 SpiFreqMHz = 24
-SpiReadCommand = Quad
+SpiReadCommand = Dual
 SpiDriveStrength = 4
 SpiSlewFast = false
 SpiSignalControl = 0x00

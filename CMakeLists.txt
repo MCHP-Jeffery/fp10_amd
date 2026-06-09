@@ -1,4 +1,5 @@
-# SPDX-License-Identifier: Apache-2.0
+# Platform Configration
+# Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
 
 cmake_minimum_required(VERSION 3.13.1)
 set(BOARD_ROOT ${CMAKE_CURRENT_LIST_DIR}/out_of_tree_boards)
@@ -8,29 +9,15 @@ project(ecfw)
 include(${CMAKE_CURRENT_LIST_DIR}/app/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/boards/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/drivers/CMakeLists.txt)
-include(${CMAKE_CURRENT_LIST_DIR}/drivers/microchip/CMakeLists.txt)
-include(${CMAKE_CURRENT_LIST_DIR}/drivers/winbond/CMakeLists.txt)
-include(${CMAKE_CURRENT_LIST_DIR}/drivers/gigadevice/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/misc/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/shell/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/utilities/CMakeLists.txt)
-
-if(CONFIG_BOARD_MEC1723_PHXMAYANLILAC)
-include(${CMAKE_CURRENT_LIST_DIR}/drivers/microchip/CMakeLists.txt)
-endif()
-
-if(CONFIG_BOARD_MEC1723_STXMAPLE)
-include(${CMAKE_CURRENT_LIST_DIR}/drivers/microchip/CMakeLists.txt)
-endif()
-
-if(CONFIG_BOARD_MEC1723_STXBIRMANPLUS)
-include(${CMAKE_CURRENT_LIST_DIR}/drivers/microchip/CMakeLists.txt)
-endif()
-
-if(CONFIG_BOARD_NPCX4MNX_STXBIRMANPLUS)
+if(CONFIG_SOC_SERIES_NPCX4)
 include(${CMAKE_CURRENT_LIST_DIR}/drivers/nuvoton/CMakeLists.txt)
 endif()
-
+if(CONFIG_SOC_SERIES_MEC172X)
+include(${CMAKE_CURRENT_LIST_DIR}/drivers/microchip/CMakeLists.txt)
+endif()
 # The external static library that we are linking with does not know
 # how to build for this platform so we export all the flags used in
 # this zephyr build to the external build system.
@@ -68,21 +55,22 @@ set(submake "make")
 endif()
 
 ExternalProject_Add(
- 	 	  amdex2lib_project                 # Name for custom target
- 	 	  PREFIX     ${mylib_src_dir} # Root dir for entire project
- 	 	  SOURCE_DIR ${mylib_src_dir}
- 	 	  BINARY_DIR ${mylib_src_dir} # This particular build system is invoked from the root
- 	 	  CONFIGURE_COMMAND ""    # Skip configuring the project, e.g. with autoconf
- 	 	  BUILD_COMMAND
- 	 	  ${submake}
- 	 	  PREFIX=${mylib_src_dir}
- 	 	  INCDIRS=${mylib_include}
- 	 	  CC=${CMAKE_C_COMPILER}
- 	 	  AR=${CMAKE_AR}
- 	 	  CFLAGS=${external_project_cflags}
- 	 	  INSTALL_COMMAND ""      # This particular build system has no install command
- 	 	  BUILD_BYPRODUCTS ${MYLIB_LIB_DIR}/libamdex2.a
- 	 	  )
+  amdlib_project                 # Name for custom target
+  PREFIX     ${mylib_src_dir} # Root dir for entire project
+  SOURCE_DIR ${mylib_src_dir}
+  BINARY_DIR ${mylib_src_dir} # This particular build system is invoked from the root
+  CONFIGURE_COMMAND ""    # Skip configuring the project, e.g. with autoconf
+  BUILD_COMMAND
+  ${submake}
+  PREFIX=${mylib_src_dir}
+  INCDIRS=${mylib_include}
+  CC=${CMAKE_C_COMPILER}
+  AR=${CMAKE_AR}
+  CFLAGS=${external_project_cflags}
+  INSTALL_COMMAND ""      # This particular build system has no install command
+  BUILD_BYPRODUCTS ${MYLIB_LIB_DIR}/libamd.a ${MYLIB_LIB_DIR}/libamdex2.a # libamd.a=Nuvoton, libamdex2.a=MCHP
+
+  )
 
 # Create a wrapper CMake library that our app can link with
 add_library(amdlib_lib STATIC IMPORTED GLOBAL)
@@ -92,21 +80,37 @@ add_dependencies(
   )
 set_target_properties(amdlib_lib PROPERTIES IMPORTED_LOCATION             ${MYLIB_LIB_DIR}/libamd.a)
 set_target_properties(amdlib_lib PROPERTIES INTERFACE_INCLUDE_DIRECTORIES ${MYLIB_INCLUDE_DIR})
-target_link_libraries(app PUBLIC amdlib_lib)
 
 add_library(amdex2lib_lib STATIC IMPORTED GLOBAL)
- 	 	add_dependencies(
- 	 	  amdex2lib_lib
- 	 	  amdex2lib_project
- 	 	  )
- 	 	set_target_properties(amdex2lib_lib PROPERTIES IMPORTED_LOCATION             ${MYLIB_LIB_DIR}/libamdex2.a)
- 	 	set_target_properties(amdex2lib_lib PROPERTIES INTERFACE_INCLUDE_DIRECTORIES ${MYLIB_INCLUDE_DIR})
- 	 	target_link_libraries(app PUBLIC amdex2lib_lib)
+add_dependencies(
+  amdex2lib_lib
+  amdlib_project
+  )
+set_target_properties(amdex2lib_lib PROPERTIES IMPORTED_LOCATION             ${MYLIB_LIB_DIR}/libamdex2.a)
+set_target_properties(amdex2lib_lib PROPERTIES INTERFACE_INCLUDE_DIRECTORIES ${MYLIB_INCLUDE_DIR})
 
+# Microchip MEC17x full prebuilt (app + acpi + espi + usbc PD + charger + gpio),
+# clean build with NO npcx dependencies.
+add_library(amdmchplib_lib STATIC IMPORTED GLOBAL)
+add_dependencies(
+  amdmchplib_lib
+  amdlib_project
+  )
+set_target_properties(amdmchplib_lib PROPERTIES IMPORTED_LOCATION             ${MYLIB_LIB_DIR}/libamd_mchp_v2.a)
+set_target_properties(amdmchplib_lib PROPERTIES INTERFACE_INCLUDE_DIRECTORIES ${MYLIB_INCLUDE_DIR})
 
+# Select the prebuilt AMD library by SoC:
+#   Nuvoton (NPCX4)  -> libamd.a          (nuvoton_espi.o + npcx HAL refs)
+#   Microchip MEC17x -> libamd_mchp_v2.a  (complete MCHP build, no npcx deps)
+# NOTE: libamdex2.a is an older stripped partial build and libamd_mchp.a is a
+#       byte-copy of the nuvoton libamd.a (npcx-contaminated) — do not use either.
+if(CONFIG_SOC_SERIES_NPCX4)
+  target_link_libraries(app PUBLIC amdlib_lib)
+else()
+  target_link_libraries(app PUBLIC amdmchplib_lib)
+endif()
 #Note : The target named "app" is the target name expected by Zephyr RTOS
 include_directories(ecfw_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 zephyr_compile_options(-Werror)
-#zephyr_linker_sources(SECTIONS linker/custom-sections.ld)
-
+zephyr_linker_sources(SECTIONS linker/custom-sections.ld)

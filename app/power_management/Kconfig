@@ -16,12 +16,12 @@ config SLEEP
 	help
 	  Indicate if EC supports sleep in S3/S4/G3 when plug in ac.
 
-config VCI
-	bool "Enable vci"
+config PSL
+	bool "Enable PSL"
 	depends on SLEEP
-	default y
+	default n
 	help
-	  Indicate if vci is enabled.
+	  Indicate if PSL is enabled.
 
 config SLEEP_LOG_LEVEL
 	int "sleep feature log level"

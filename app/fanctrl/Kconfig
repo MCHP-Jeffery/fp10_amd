@@ -4,15 +4,15 @@
 
 menu "Fan Control"
 
-config FAN_CONTROL
-	bool "Enable fan control"
+config FAN_RPM_CONTROL
+	bool "Enable fan RPM control"
 	default n
 	help
-	  Indicate if EC supports fan control.
+	  Indicate if EC supports fan RPM control.
 
 config FANCTRL_LOG_LEVEL
 	int "Fan control log level"
-	depends on FAN_CONTROL
+	depends on FAN_RPM_CONTROL
 	depends on LOG
 	default 2 if EC_DEBUG_LOG
 	default 0

@@ -3,9 +3,9 @@
 * Modifications copyright (c) 2023 Advanced Micro Devices, Inc.
 */
 
-#include <zephyr.h>
-#include <device.h>
-#include <drivers/kscan.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/drivers/kscan.h>
 #include "kbs_keymap.h"
 #include "kbs_matrix.h"
 #include "board_config.h"
@@ -13,10 +13,10 @@
 #include "sci.h"
 #include "scicodes.h"
 #include "smc.h"
-#ifdef CONFIG_EARLY_KEY_SEQUENCE_DETECTION
+#if CONFIG_EARLY_KEY_SEQUENCE_DETECTION
 #include "kbs_boot_keyseq.h"
 #endif
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include <memops.h>
 #include "app_acpi.h"
 #define MAX_MTX_KEY_COLS 16
@@ -29,7 +29,7 @@ static kbs_matrix_callback kbs_callback;
 static void typematic_callback(struct k_timer *timer);
 static void kscan_callback(const struct device *dev, uint32_t row,
 			   uint32_t col, bool pressed);
-#ifdef CONFIG_GPIO_KSO_DRIVE
+#if CONFIG_GPIO_KSO_DRIVE
 static void kscan_ksodrive(const struct device *dev, int col, bool level);
 #endif
 /* This is received and forwarded by kbchost */
@@ -41,6 +41,8 @@ uint32_t kscan_flags;
 
 /* Translated buffer with key data*/
 static struct scan_code make_tpmatic_code;
+
+static bool fn_lock = false;
 
 /* Default typematic constants.
  * This corresponds to 92 ms of repeat rate and 500 ms of delay.
@@ -244,42 +246,67 @@ const struct scan_code scan_code2[MAX_SC2_TABLE_SIZE] = {
 	{{0x20U},		1U},	/* 134*/
 };
 
-#ifdef CONFIG_EARLY_KEY_SEQUENCE_DETECTION
+#if CONFIG_EARLY_KEY_SEQUENCE_DETECTION
 static struct kbs_keyseq keyseq_det[KEYSEQ_MAX_SEQ_COUNT];
 #endif
 
+/**
+ * @brief Check if numlock is currently enabled
+ * @return true if numlock is on, false otherwise
+ */
 static inline bool numlock_on(void)
 {
 	return ((kscan_flags >> KBS_NUMLOCK_DOWN_POS) & 0x1) == 0x1;
 }
 
+/**
+ * @brief Check if scroll lock is currently enabled
+ * @return true if scroll lock is on, false otherwise
+ */
 static inline bool sclock_on(void)
 {
 	return ((kscan_flags >> KBS_SCLOCK_DOWN_POS) & 0x1) == 0x1;
 }
 
+/**
+ * @brief Check if Fn key is currently pressed
+ * @return true if Fn is pressed, false otherwise
+ */
 static inline bool fn_pressed(void)
 {
 	return ((kscan_flags >> KBS_FN_DOWN_POS) & 0x1) == 0x1;
 }
 
+/**
+ * @brief Check if Ctrl key is currently pressed
+ * @return true if Ctrl is pressed, false otherwise
+ */
 static inline bool ctrl_pressed(void)
 {
 	return ((kscan_flags >> KBS_CTRL_DOWN_POS) & 0x1) == 0x1;
 }
 
+/**
+ * @brief Check if Alt key is currently pressed
+ * @return true if Alt is pressed, false otherwise
+ */
 static inline bool alt_pressed(void)
 {
 	return ((kscan_flags >> KBS_ALT_DOWN_POS) & 0x1) == 0x1;
 }
 
+/**
+ * @brief Check if Shift key is currently pressed
+ * @return true if Shift is pressed, false otherwise
+ */
 static inline bool shift_pressed(void)
 {
 	return ((kscan_flags >> KBS_SHIFT_DOWN_POS) & 0x1) == 0x1;
 }
 
-/* If there is a dedicated numlock button, then this is going to help
- * us determine the state of the button
+/**
+ * @brief Toggle numlock state on key press
+ * @param pressed true if key is pressed, false if released
  */
 static inline void toggle_nlock_key(bool pressed)
 {
@@ -288,6 +315,10 @@ static inline void toggle_nlock_key(bool pressed)
 	}
 }
 
+/**
+ * @brief Toggle scroll lock state on key press
+ * @param pressed true if key is pressed, false if released
+ */
 static inline void toggle_sclock_key(bool pressed)
 {
 	if (pressed) {
@@ -295,6 +326,10 @@ static inline void toggle_sclock_key(bool pressed)
 	}
 }
 
+/**
+ * @brief Set Fn key state
+ * @param pressed true if key is pressed, false if released
+ */
 static inline void set_fn_key(bool pressed)
 {
 	if (pressed) {
@@ -304,6 +339,10 @@ static inline void set_fn_key(bool pressed)
 	}
 }
 
+/**
+ * @brief Set Ctrl key state
+ * @param pressed true if key is pressed, false if released
+ */
 static inline void set_ctrl_key(bool pressed)
 {
 	if (pressed) {
@@ -313,6 +352,10 @@ static inline void set_ctrl_key(bool pressed)
 	}
 }
 
+/**
+ * @brief Set Alt key state
+ * @param pressed true if key is pressed, false if released
+ */
 static inline void set_alt_key(bool pressed)
 {
 	if (pressed) {
@@ -322,6 +365,10 @@ static inline void set_alt_key(bool pressed)
 	}
 }
 
+/**
+ * @brief Set Shift key state
+ * @param pressed true if key is pressed, false if released
+ */
 static inline void set_shift_key(bool pressed)
 {
 	if (pressed) {
@@ -331,6 +378,12 @@ static inline void set_shift_key(bool pressed)
 	}
 }
 
+/**
+ * @brief Initialize keyboard matrix scanning
+ * @param callback Function to call when scan codes are generated
+ * @param initial_set Pointer to initial scan code set
+ * @return 0 on success, negative error code on failure
+ */
 int kbs_matrix_init(kbs_matrix_callback callback, uint8_t *initial_set)
 {
 	if (!callback) {
@@ -338,16 +391,16 @@ int kbs_matrix_init(kbs_matrix_callback callback, uint8_t *initial_set)
 		return -EINVAL;
 	}
 
-	kscan_dev = device_get_binding(KSCAN_MATRIX);
-	if (!kscan_dev) {
-		LOG_ERR("kscan device %s not found", KSCAN_MATRIX);
+	kscan_dev = DEVICE_DT_GET(KSCAN_MATRIX);
+	if (!device_is_ready(kscan_dev)) {
+		LOG_ERR("kscan device not ready");
 		return -ENODEV;
 	}
 
 	kbs_write_typematic(dflt_typematic_delay_rate);
 	kscan_config(kscan_dev, kscan_callback);
-
-#ifdef CONFIG_GPIO_KSO_DRIVE
+	kscan_enable_callback(kscan_dev);
+#if CONFIG_GPIO_KSO_DRIVE
 	kscan_ksodrive_config(kscan_dev, kscan_ksodrive);
 #endif
 
@@ -363,7 +416,7 @@ int kbs_matrix_init(kbs_matrix_callback callback, uint8_t *initial_set)
 		return -ENODEV;
 	}
 
-#ifdef CONFIG_EARLY_KEY_SEQUENCE_DETECTION
+#if CONFIG_EARLY_KEY_SEQUENCE_DETECTION
 	/* CTRL + ALT + SHIFT */
 	keyseq_det[KEYSEQ_TIMEOUT].trigger_key = 0;
 	keyseq_det[KEYSEQ_TIMEOUT].modifiers = KBS_CTRL_DOWN | KBS_SHIFT_DOWN |
@@ -378,6 +431,10 @@ int kbs_matrix_init(kbs_matrix_callback callback, uint8_t *initial_set)
 	return 0;
 }
 
+/**
+ * @brief Write typematic rate and delay settings
+ * @param data Typematic configuration byte
+ */
 void kbs_write_typematic(uint8_t data)
 {
 	/* Cancel typematic timer before attempting to change settings */
@@ -388,30 +445,47 @@ void kbs_write_typematic(uint8_t data)
 		(data >> TYPEMATIC_DELAY_POS) & TYPEMATIC_DELAY_MASK;
 }
 
+/**
+ * @brief Enable keyboard scanning
+ */
 void kbs_keyboard_enable(void)
 {
 	kscan_enable_callback(kscan_dev);
 	kbs_write_typematic(dflt_typematic_delay_rate);
 }
 
+/**
+ * @brief Disable keyboard scanning
+ */
 void kbs_keyboard_disable(void)
 {
 	k_timer_stop(&typematic_timer);
 	kscan_disable_callback(kscan_dev);
 }
 
+/**
+ * @brief Reset keyboard to default settings
+ */
 void kbs_keyboard_set_default(void)
 {
 	kbs_keyboard_disable();
 	kbs_keyboard_enable();
 }
 
+/**
+ * @brief Check if a hotkey was detected
+ * @return true if hotkey detected, false otherwise
+ */
 bool kbs_is_hotkey_detected(void)
 {
 	return hotkey_detected;
 }
 
-/* This function excludes Fn because it does not produce any scan code */
+/**
+ * @brief Update modifier key states based on key press/release
+ * @param key_num Key number to check
+ * @param pressed true if key is pressed, false if released
+ */
 static void update_modifier_keys(uint8_t key_num, bool pressed)
 {
 	switch (key_num) {
@@ -436,6 +510,14 @@ static void update_modifier_keys(uint8_t key_num, bool pressed)
 	}
 }
 
+/**
+ * @brief Get print screen scan code based on modifier state
+ * @param sc2 Output scan code structure
+ * @param pressed true if key is pressed, false if released
+ * @param ctrl_pressed true if Ctrl is held
+ * @param alt_pressed true if Alt is held
+ * @param shift_pressed true if Shift is held
+ */
 static void get_print_screen_scode(struct scan_code *sc2, bool pressed,
 				   bool ctrl_pressed, bool alt_pressed,
 				   bool shift_pressed)
@@ -487,7 +569,11 @@ static void get_print_screen_scode(struct scan_code *sc2, bool pressed,
 	}
 }
 
-/* Pause/break have neither typematic nor break code */
+/**
+ * @brief Get pause/break scan code
+ * @param sc2 Output scan code structure
+ * @param ctrl_pressed true if Ctrl is held
+ */
 static void get_pause_scode(struct scan_code *sc2,
 			    bool ctrl_pressed)
 {
@@ -515,7 +601,12 @@ static void get_pause_scode(struct scan_code *sc2,
 	sc2->typematic = false;
 }
 
-/* This function is only exercised in keyboards with numlock button */
+/**
+ * @brief Get numpad scan code for keyboards without dedicated numpad
+ * @param key_num Key number
+ * @param sc2 Output scan code structure
+ * @param pressed true if key is pressed, false if released
+ */
 void get_numpad_scode(uint8_t key_num, struct scan_code *sc2,
 		      bool pressed)
 {
@@ -591,12 +682,11 @@ void get_numpad_scode(uint8_t key_num, struct scan_code *sc2,
 	}
 }
 
-/* Funnel function that will retrieve several kind of scan codes.
- * keynum represents the key station
- * sc2 is an out parameter to be filled here
- * typematic indicates if a specific keymap has typematic behavior.
- * This is an out parameter
- * pressed is either make or break
+/**
+ * @brief Get scan code for a key
+ * @param key_num Key number
+ * @param sc2 Output scan code structure
+ * @param pressed true if key is pressed, false if released
  */
 static void get_scan_code(uint8_t key_num, struct scan_code *sc2, bool pressed)
 {
@@ -678,6 +768,10 @@ static void get_scan_code(uint8_t key_num, struct scan_code *sc2, bool pressed)
 	}
 }
 
+/**
+ * @brief Process key press event
+ * @param key_num Key number that was pressed
+ */
 static void make_key(uint8_t key_num)
 {
 	struct scan_code sc2;
@@ -701,6 +795,16 @@ static void make_key(uint8_t key_num)
 
 		/* Retrieve data from custom keyboard implementation */
 		keymap_get_fnkey(keymap_api, key_num, &data, true);
+#if defined(BRD_MDS_DORNE) || defined(BRD_MDS_AERIS)
+		if (key_num == KM_ESC_KEY) {
+			if (fn_lock == false) {
+				fn_lock = true;
+			} else {
+				fn_lock = false;
+			}
+			set_fn_key(fn_lock);
+		}
+#endif
 		if (data.type == FN_SCAN_CODE) {
 			hotkey_detected = false;
 			sc2 = data.sc;
@@ -746,6 +850,10 @@ static void make_key(uint8_t key_num)
 	}
 }
 
+/**
+ * @brief Process key release event
+ * @param key_num Key number that was released
+ */
 static void break_key(uint8_t key_num)
 {
 	struct scan_code sc2;
@@ -757,7 +865,7 @@ static void break_key(uint8_t key_num)
 	k_timer_stop(&typematic_timer);
 
 	if (key_num == KM_FN_KEY) {
-		set_fn_key(false);
+		set_fn_key(fn_lock);
 		return;
 	}
 
@@ -797,12 +905,21 @@ static void break_key(uint8_t key_num)
 	kbs_callback(break_code.code, break_code.len);
 }
 
+/**
+ * @brief Typematic timer callback for key repeat
+ * @param timer Pointer to the timer that expired
+ */
 static void typematic_callback(struct k_timer *timer)
 {
 	kbs_callback(make_tpmatic_code.code, make_tpmatic_code.len);
 }
 
-#ifdef CONFIG_EARLY_KEY_SEQUENCE_DETECTION
+#if CONFIG_EARLY_KEY_SEQUENCE_DETECTION
+/**
+ * @brief Check if a boot key sequence was detected
+ * @param type Type of key sequence to check
+ * @return true if sequence was detected, false otherwise
+ */
 bool kbs_keyseq_boot_detect(enum kbs_keyseq_type type)
 {
 	LOG_INF("%s type:%d detected: %d", __func__, type,
@@ -811,6 +928,13 @@ bool kbs_keyseq_boot_detect(enum kbs_keyseq_type type)
 	return keyseq_det[type].detected;
 }
 
+/**
+ * @brief Define a runtime hotkey sequence
+ * @param modifiers Modifier key flags required
+ * @param key Trigger key number
+ * @param callback Function to call when sequence is detected
+ * @return 0 on success, negative error code on failure
+ */
 int kbs_keyseq_define(uint8_t modifiers, uint8_t key,
 		      kbs_key_seq_detected callback)
 {
@@ -833,6 +957,12 @@ int kbs_keyseq_define(uint8_t modifiers, uint8_t key,
 	return 0;
 }
 
+/**
+ * @brief Register a callback for a predefined key sequence
+ * @param index Key sequence index
+ * @param callback Function to call when sequence is detected
+ * @return 0 on success, negative error code on failure
+ */
 int kbs_keyseq_register(enum kbs_keyseq_type index,
 			kbs_key_seq_detected callback)
 {
@@ -846,6 +976,11 @@ int kbs_keyseq_register(enum kbs_keyseq_type index,
 	return 0;
 }
 
+/**
+ * @brief Check if a key is a modifier key
+ * @param last_key Key number to check
+ * @return true if key is a modifier, false otherwise
+ */
 static bool is_modifier(uint8_t last_key)
 {
 	switch (last_key) {
@@ -865,6 +1000,11 @@ static bool is_modifier(uint8_t last_key)
 	return false;
 }
 
+/**
+ * @brief Detect firmware hotkey sequences
+ * @param pressed true if key is pressed, false if released
+ * @param key Key number
+ */
 static void fw_hotkeyseq_detection(bool pressed, uint8_t key)
 {
 	static int trigger_key;
@@ -907,6 +1047,13 @@ static void fw_hotkeyseq_detection(bool pressed, uint8_t key)
 }
 #endif
 
+/**
+ * @brief Keyboard scan callback for key press/release events
+ * @param dev Pointer to kscan device
+ * @param row Matrix row of the key
+ * @param col Matrix column of the key
+ * @param pressed true if key is pressed, false if released
+ */
 static void kscan_callback(const struct device *dev, uint32_t row,
 			   uint32_t col, bool pressed)
 {
@@ -921,13 +1068,13 @@ static void kscan_callback(const struct device *dev, uint32_t row,
 		break_key(last_key);
 	}
 
-#ifdef CONFIG_EARLY_KEY_SEQUENCE_DETECTION
+#if CONFIG_EARLY_KEY_SEQUENCE_DETECTION
 	/* Do not consume or alter in any way */
 	fw_hotkeyseq_detection(pressed, last_key);
 #endif
 }
 
-#ifdef CONFIG_GPIO_KSO_DRIVE
+#if CONFIG_GPIO_KSO_DRIVE
 static uint32_t KSO_SCAN_PinTable[] = {
     SMSC_KSO_0,                   SMSC_KSO_1,                   SMSC_KSO_2,                   SMSC_KSO_3,
     SMSC_KSO_4,                   SMSC_KSO_5,                   SMSC_KSO_6,                   SMSC_KSO_7,
@@ -935,18 +1082,29 @@ static uint32_t KSO_SCAN_PinTable[] = {
     SMSC_KSO_12,                  SMSC_KSO_13,                  SMSC_KSO_14,                  SMSC_KSO_15
 };
 
+/**
+ * @brief Set KSO line high
+ * @param line KSO line number
+ */
 void KSO_Out_High(uint8_t line)
 {
 	if (line < MAX_MTX_KEY_COLS)
 		gpio_write_pin(KSO_SCAN_PinTable[line], 1);
 }
 
+/**
+ * @brief Set KSO line low
+ * @param line KSO line number
+ */
 void KSO_Out_Low(uint8_t line)
 {
 	if (line < MAX_MTX_KEY_COLS)
 		gpio_write_pin(KSO_SCAN_PinTable[line], 0);
 }
 
+/**
+ * @brief Set all KSO lines high
+ */
 void KSO_All_High(void)
 {
 	uint8_t i;
@@ -954,6 +1112,9 @@ void KSO_All_High(void)
 		KSO_Out_High(i);
 }
 
+/**
+ * @brief Set all KSO lines low
+ */
 void KSO_All_Low(void)
 {
 	uint8_t i;
@@ -961,6 +1122,12 @@ void KSO_All_Low(void)
 		KSO_Out_Low(i);
 }
 
+/**
+ * @brief KSO drive callback for keyboard scanning
+ * @param dev Pointer to kscan device
+ * @param col Column to drive (-2 for all high, -1 for all low)
+ * @param level Output level for specific column
+ */
 static void kscan_ksodrive(const struct device *dev, int col, bool level)
 {
 	if (col == -2) {
@@ -983,6 +1150,9 @@ static void kscan_ksodrive(const struct device *dev, int col, bool level)
 }
 #endif
 
+/**
+ * @brief Generate Windows slide key combination
+ */
 void kbs_generate_key_win_slide(void)
 {
 	make_key(KM_LWIN_KEY);

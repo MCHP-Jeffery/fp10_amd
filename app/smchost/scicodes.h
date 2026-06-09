@@ -53,6 +53,9 @@
 #define ACPI_SCI_VOLUME_DOWN              0x65
 
 #define ACPI_SCI_MODE_SWITCH              0x66
+#define ACPI_SCI_MIC_MUTE                 0x67
+#define ACPI_SCI_COMPUTE_SETTING          0x68
+#define ACPI_SCI_EDIT_CUT                 0x69
 
 #define ACPI_SCI_KB_WAKEUP                0x70
 

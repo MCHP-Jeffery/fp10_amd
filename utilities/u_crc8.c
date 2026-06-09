@@ -27,6 +27,14 @@ static struct {
 	{0x9B, 0x00, true,  true,   0x00,   0x25}, // U_CRC8_ALG_WCDMA
 };
 
+/**
+ * u_crc8_makeTable - Generate CRC8 lookup table for specified algorithm
+ * @alg: CRC8 algorithm type
+ * @crc8Table: Pointer to table buffer to populate
+ * @length: Length of the table buffer
+ *
+ * Returns true if table was fully generated (length >= 256), false otherwise
+ */
 bool u_crc8_makeTable(U_CRC8_EM_ALGORITHM alg, uint8_t * crc8Table, uint32_t length)
 {
 	uint8_t u8crc, tmp;
@@ -55,11 +63,21 @@ static uint8_t _s_reverse[] = {
 	0x01, 0x09, 0x05, 0x0D, 0x03, 0x0B, 0x07, 0x0F
 };
 
+/**
+ * _u_crc8_reversByte - Reverse bits in a byte
+ * @b: Byte to reverse
+ *
+ * Returns the bit-reversed byte
+ */
 uint8_t _u_crc8_reversByte(uint8_t b)
 {
 	return ((_s_reverse[b & 0x0F] << 4) | _s_reverse[(b >> 4) & 0x0F]);
 }
 
+/**
+ * u_crc8_init - Initialize CRC8 context for calculation
+ * @pCtx: Pointer to CRC8 context structure
+ */
 void u_crc8_init(U_CRC8_CONTEXT * pCtx)
 {
 	assert (pCtx->alg < U_CRC8_ALG_MAX_SUPPORT);
@@ -69,6 +87,11 @@ void u_crc8_init(U_CRC8_CONTEXT * pCtx)
 	pCtx->u8crc = _s_crc8Cfg[pCtx->alg].init;
 }
 
+/**
+ * u_crc8_push - Add a byte to the CRC8 calculation
+ * @pCtx: Pointer to CRC8 context structure
+ * @byte: Byte to add to CRC calculation
+ */
 void u_crc8_push(U_CRC8_CONTEXT * pCtx, uint8_t byte)
 {
 	if (_s_crc8Cfg[pCtx->alg].refIn) {
@@ -78,6 +101,12 @@ void u_crc8_push(U_CRC8_CONTEXT * pCtx, uint8_t byte)
 	pCtx->u8crc = pCtx->pCrcTable[ pCtx->u8crc ^ byte ];
 }
 
+/**
+ * u_crc8_finsh - Finalize CRC8 calculation and return result
+ * @pCtx: Pointer to CRC8 context structure
+ *
+ * Returns the final CRC8 value
+ */
 uint8_t u_crc8_finsh(U_CRC8_CONTEXT * pCtx)
 {
 	if (_s_crc8Cfg[pCtx->alg].refOut) {
@@ -88,4 +117,3 @@ uint8_t u_crc8_finsh(U_CRC8_CONTEXT * pCtx)
 	
 	return pCtx->u8crc;
 }
-

@@ -4,7 +4,7 @@
  */
 #ifndef __APP_SLEEP_H__
 #define __APP_SLEEP_H__
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 /* when all task sleep, cpu enters idle thread */
 void idle_thread(void *p1, void *p2, void *p3);
 /* cpu enters sleep for power saving */

@@ -3,22 +3,26 @@
  ******************************************************************************
  */
 
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <errno.h>
 #ifdef CONFIG_PINCTRL
-#include <drivers/pinctrl.h>
+#include <zephyr/drivers/pinctrl.h>
 #else
-#include <drivers/pinmux.h>
+#include <zephyr/drivers/pinmux.h>
 #endif
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "gpio_ec.h"
 #include "common_mec172x.h"
 
-LOG_MODULE_REGISTER(gpio_ec, 4);
+LOG_MODULE_REGISTER(gpio_ec, CONFIG_GPIO_EC_LOG_LEVEL);
 
 #define MAX_PINS_PER_PORT	32
 #define OCTAL_BASE		8
+
+/* Sentinel port value marking a dummy/non-physical GPIO (mirrors the nuvoton
+ * driver's EC_DUMMY_GPIO_PORT in gpio_npcx4mnx.c). */
+#define EC_DUMMY_GPIO_PORT	0xff
 
 static uint32_t * _s_gpio_uasWasSetTab = NULL;
 static uint32_t _s_gpio_WasSetTab_Size = 0;
@@ -41,19 +45,19 @@ static struct gpio_device pinmux_ports[] = {
 #endif
 
 static struct gpio_device ports[] = {
-	{ DT_LABEL(DT_NODELABEL(gpio_000_036)), NULL, DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_000_036), 2)},
-	{ DT_LABEL(DT_NODELABEL(gpio_040_076)), NULL, DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_040_076), 2)},
-	{ DT_LABEL(DT_NODELABEL(gpio_100_136)), NULL, DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_100_136), 2)},
-	{ DT_LABEL(DT_NODELABEL(gpio_140_176)), NULL, DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_140_176), 2)},
-	{ DT_LABEL(DT_NODELABEL(gpio_200_236)), NULL, DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_200_236), 2)},
-	{ DT_LABEL(DT_NODELABEL(gpio_240_276)), NULL, DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_240_276), 2)},
+	{ "gpio_000_036", DEVICE_DT_GET(DT_NODELABEL(gpio_000_036)), DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_000_036), 2)},
+	{ "gpio_040_076", DEVICE_DT_GET(DT_NODELABEL(gpio_040_076)), DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_040_076), 2)},
+	{ "gpio_100_136", DEVICE_DT_GET(DT_NODELABEL(gpio_100_136)), DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_100_136), 2)},
+	{ "gpio_140_176", DEVICE_DT_GET(DT_NODELABEL(gpio_140_176)), DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_140_176), 2)},
+	{ "gpio_200_236", DEVICE_DT_GET(DT_NODELABEL(gpio_200_236)), DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_200_236), 2)},
+	{ "gpio_240_276", DEVICE_DT_GET(DT_NODELABEL(gpio_240_276)), DT_REG_ADDR_BY_IDX(DT_NODELABEL(gpio_240_276), 2)},
 	/* Handle 1 or more IO expanders */
 #ifdef CONFIG_GPIO_PCA95XX
 #if DT_NODE_HAS_STATUS(DT_INST(0, nxp_pca95xx), okay)
-	{ DT_LABEL(DT_INST(0, nxp_pca95xx)), NULL},
+	{ "pca95xx_0", DEVICE_DT_GET(DT_INST(0, nxp_pca95xx)), 0},
 #endif
 #if DT_NODE_HAS_STATUS(DT_INST(1, nxp_pca95xx), okay)
-	{ DT_LABEL(DT_INST(1, nxp_pca95xx)), NULL},
+	{ "pca95xx_1", DEVICE_DT_GET(DT_INST(1, nxp_pca95xx)), 0},
 #endif
 #endif
 };
@@ -85,8 +89,6 @@ static int validate_device(uint32_t port_pin, struct gpio_port_pin *pp)
 
 	if (!ports[port_idx].port) {
 		LOG_ERR("Invalid gpio dev");
-		LOG_DBG("%s: port idx: %d port ptr: %p pin: %d",
-		__func__, port_idx, ports[port_idx].port, pin);
 		return -ENODEV;
 	}
 
@@ -116,8 +118,6 @@ static bool gpio_pinout_was_set(uint32_t port_pin)
 
 	if (!ports[port_idx].port) {
 		LOG_ERR("Invalid gpio dev");
-		LOG_DBG("%s: port idx: %d port ptr: %p pin: %d",
-		__func__, port_idx, ports[port_idx].port, pin);
 		return -ENODEV;
 	}
 
@@ -146,17 +146,14 @@ static bool gpio_read_dummy_pin(uint32_t port_pin)
 
 int gpio_init(void)
 {
-	const struct device *gpio_dev;
 	gpio_reg_was_table (_s_Gpio_IdxOfUseWasSet);
 	for (int i = 0; i < ARRAY_SIZE(ports); i++) {
-		gpio_dev = device_get_binding(ports[i].name);
-
-		if (!gpio_dev) {
-			LOG_ERR("Unable to find %s", ports[i].name);
+		/* ports[i].port is resolved at build time via DEVICE_DT_GET. */
+		if (!device_is_ready(ports[i].port)) {
+			LOG_ERR("Device not ready: %s", ports[i].name);
 		}
 
-		ports[i].port = gpio_dev;
-		LOG_DBG("[Port %c] %p", (i+0x31), gpio_dev);
+		LOG_DBG("[Port %c] %p", (i+0x31), ports[i].port);
 	}
 
 	return 0;
@@ -530,5 +527,31 @@ void gpio_reg_was_table (uint32_t * pTab)
 		_s_gpio_WasSetTab_Size++;
 	 	}
 }
+
+#ifdef CONFIG_SOC_FAMILY_MEC
+/*
+ * Microchip equivalents of the nuvoton gpio_set_interrupt / gpio_was_mpm_set.
+ * Same logic, different SoC API:
+ *   nuvoton set_pads_irq_enable/disable  <->  Microchip gpio_set_griq (GIRQ).
+ * The nuvoton versions live in drivers/nuvoton/gpio_npcx4mnx.c; only the driver
+ * file for the active SoC family is compiled, so both platforms build.
+ */
+
+/* MPM (manageability) event pin-active flag. Mirrors the nuvoton driver global;
+ * written by the shared app/wireless_manageability/app_manOs.c. */
+unsigned char mpm_pinout_act = 1;
+
+int gpio_set_interrupt(uint32_t port_pin, uint32_t flag)
+{
+	gpio_set_griq(port_pin, (flag == GPIO_CTRL_IRQ_ON));
+	return 0;
+}
+
+int gpio_was_mpm_set(uint32_t port_pin)
+{
+	ARG_UNUSED(port_pin);
+	return mpm_pinout_act;
+}
+#endif /* CONFIG_SOC_FAMILY_MEC */
 
 

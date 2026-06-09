@@ -29,9 +29,13 @@ enum _s_ledDevice {
 void postcode_led_hub_Init(uint8_t device, uint8_t i2cPort);
 
 /**
+ * @brief get led device.
+ */
+uint8_t postcode_get_led_device(void);
+
+/**
  * @brief Reset poetcode led device.
  */
-
 void postcode_led_hub_32bit_reset(void);
 
 /**

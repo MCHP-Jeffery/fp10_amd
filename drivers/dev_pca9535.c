@@ -8,11 +8,12 @@
 #include <stdbool.h>
 #include <errno.h>
 #include <assert.h>
-#include <device.h>
-#include <logging/log.h>
+#include <zephyr/device.h>
+#include <zephyr/logging/log.h>
 #include "board_config.h"
 #include <dev_utility.h>
 #include "i2c_hub.h"
+#include "debug_info.h"
 LOG_MODULE_REGISTER(pca9535, CONFIG_PCA9535_LOG_LEVEL);
 
 /*
@@ -56,6 +57,9 @@ static DEV_PCA9535_SLV_PORT_MAP _s_slv2port[DEV_PCA9535_MAX_CHIP_NUM] = {
 	{0, 0}, {0, 0}, {0, 0}, {0, 0}
 };
 
+/**
+ * @brief Get PCA9535 configuration by slave address and I2C device
+ */
 static DEV_PCA9535_SLV_PORT_MAP* _dev_pca9535_getCfg (uint8_t slv, uint8_t i2cDev)
 {
 	for (uint8_t i = 0; i < DEV_PCA9535_MAX_CHIP_NUM; i ++) {
@@ -68,6 +72,9 @@ static DEV_PCA9535_SLV_PORT_MAP* _dev_pca9535_getCfg (uint8_t slv, uint8_t i2cDe
 	return NULL;
 }
 
+/**
+ * @brief Calculate config and output register values from masks
+ */
 static uint32_t _dev_pca9535_makeup(uint16_t outputMask, uint16_t openDrainMask, uint16_t outputValue)
 {
 	if (outputMask & openDrainMask) {
@@ -85,6 +92,9 @@ static uint32_t _dev_pca9535_makeup(uint16_t outputMask, uint16_t openDrainMask,
 	return ret; // config, output
 }
 
+/**
+ * @brief Access PCA9535 register via I2C read or write
+ */
 static uint32_t _pca9535_access(bool isRead, uint8_t slv, uint8_t i2cDev, uint8_t reg, uint16_t * pData)
 {
 	uint8_t retry = 10;
@@ -116,12 +126,16 @@ static uint32_t _pca9535_access(bool isRead, uint8_t slv, uint8_t i2cDev, uint8_
 			return ret;
 	}
 	if (!retry) {
+		info_value_increase(INFO_I2C_PCA9535, 1);
 		LOG_ERR("[!!Fatal error!!] on IoExp @ %02X %s [%02X], ret %d", slv, isRead ? "R" : "W", reg, ret);
 	}
 	return ret;
 }
 
-void dev_pca9535_init( uint8_t slv, uint8_t i2cDev, uint16_t outputMask, uint16_t openDrainMask, uint16_t outputValue )
+/**
+ * @brief Initialize PCA9535 IO expander device
+ */
+void dev_pca9535_init( uint8_t slv, uint8_t i2cDev, uint16_t outputMask, uint16_t openDrainMask, uint16_t outputValue, uint16_t ier )
 {
 	DEV_PCA9535_SLV_PORT_MAP * pCfg = NULL;
 	uint32_t ret = 0;
@@ -153,6 +167,7 @@ void dev_pca9535_init( uint8_t slv, uint8_t i2cDev, uint16_t outputMask, uint16_
 		pCfg->outputVal = outputValue;
 		pCfg->outputMask = outputMask;
 		pCfg->openDrainMask = openDrainMask;
+		pCfg->ier = ier;
 
 		uint32_t setup = _dev_pca9535_makeup(outputMask, openDrainMask, outputValue);
 
@@ -182,13 +197,15 @@ void dev_pca9535_init( uint8_t slv, uint8_t i2cDev, uint16_t outputMask, uint16_
 	assert (0);
 }
 
-
+/**
+ * @brief Enable interrupt for PCA9535 device
+ */
 void dev_pca9535_intEnable(uint8_t slv, uint8_t i2cDev)
 {
 	DEV_PCA9535_SLV_PORT_MAP* pCfg = _dev_pca9535_getCfg(slv, i2cDev);
 	uint32_t ret = 0;
 	
-	pCfg->ier = 0xFFFF;
+	// pCfg->ier = 0xFFFF;
 
 	if (pCfg) {
 		if (!k_is_in_isr()) {
@@ -203,6 +220,9 @@ void dev_pca9535_intEnable(uint8_t slv, uint8_t i2cDev)
 	} 
 }
 
+/**
+ * @brief Free PCA9535 device and reset configuration
+ */
 void dev_pca9535_free( uint8_t slv , uint8_t i2cDev )
 {
 	uint32_t ret = 0;
@@ -232,6 +252,9 @@ void dev_pca9535_free( uint8_t slv , uint8_t i2cDev )
 	}
 }
 
+/**
+ * @brief Smart read from PCA9535 with cached output values
+ */
 uint16_t dev_pca9535_smartRead(uint8_t slv, uint8_t i2cDev, uint16_t mask)
 {
 	/*
@@ -276,6 +299,37 @@ uint16_t dev_pca9535_smartRead(uint8_t slv, uint8_t i2cDev, uint16_t mask)
 	}
 }
 
+/**
+ * @brief Read from buffer without I2C access
+ */
+uint16_t dev_pca9535_bufferRead(uint8_t slv, uint8_t i2cDev, uint16_t mask)
+{
+	/*
+	 * This function returns lastSet for output or OpenDrain pins.
+	 * It only guarantees the return value is up to date for bits which be set in 'mask'.
+	 */
+
+	DEV_PCA9535_SLV_PORT_MAP* pCfg = _dev_pca9535_getCfg(slv, i2cDev);
+
+	if (pCfg) {
+
+		uint16_t omsk = pCfg->outputMask | pCfg->openDrainMask;
+
+		/* Use outputVal for OUTPUT pins */
+		uint16_t tmp = pCfg->lastRead;
+		tmp &= (~omsk);
+		tmp |= (pCfg->outputVal & omsk);
+
+		return tmp;
+	} else {
+		assert (0);
+		return 0xFFFF;
+	}
+}
+
+/**
+ * @brief Get input register value from PCA9535
+ */
 uint16_t dev_pca9535_getInput(uint8_t slv, uint8_t i2cDev)
 {
 	DEV_PCA9535_SLV_PORT_MAP* pCfg = _dev_pca9535_getCfg(slv, i2cDev);
@@ -303,6 +357,9 @@ uint16_t dev_pca9535_getInput(uint8_t slv, uint8_t i2cDev)
 	}
 }
 
+/**
+ * @brief Set push-pull or open-drain mode for a pin
+ */
 void dev_pca9535_setPuOd(uint8_t slv, uint8_t i2cDev, uint16_t idx, bool isOutput, bool isOd)
 {
 	uint16_t bitMask = 1 << idx;
@@ -313,12 +370,15 @@ void dev_pca9535_setPuOd(uint8_t slv, uint8_t i2cDev, uint16_t idx, bool isOutpu
 	
 	/* save the output and openDrain mask */
 	pCfg->outputMask |= outputMask;
-	pCfg->openDrainMask &= (~outputMask);
+	pCfg->outputMask &= (~openDrainMask);
 	
 	pCfg->openDrainMask |= openDrainMask;
-	pCfg->outputMask &= (~openDrainMask);
+	pCfg->openDrainMask &= (~outputMask);
 }
 
+/**
+ * @brief Set a single bit output value on PCA9535
+ */
 void dev_pca9535_setBit(uint8_t slv, uint8_t i2cDev, uint16_t idx, bool isOutput, bool isOd, bool val)
 {
 	uint16_t bitMask = 1 << idx;
@@ -375,6 +435,9 @@ void dev_pca9535_setBit(uint8_t slv, uint8_t i2cDev, uint16_t idx, bool isOutput
 	}
 }
 
+/**
+ * @brief Set output values for multiple pins on PCA9535
+ */
 void dev_pca9535_setOutput(uint8_t slv, uint8_t i2cDev, uint16_t mask, uint16_t val)
 {
 	DEV_PCA9535_SLV_PORT_MAP* pCfg = _dev_pca9535_getCfg(slv, i2cDev);
@@ -426,4 +489,3 @@ void dev_pca9535_setOutput(uint8_t slv, uint8_t i2cDev, uint16_t mask, uint16_t 
 	}
 	return;
 }
-

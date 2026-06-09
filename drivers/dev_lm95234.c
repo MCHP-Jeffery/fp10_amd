@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <errno.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "dev_lm95234.h"
 #include "board_config.h"
 #include "i2c_hub.h"
@@ -54,10 +54,91 @@ uint32_t dev_lm95234_access (bool isRead, uint8_t port, uint8_t address, uint8_t
 }
 
 /*****************************************************************************
+ * Function name:   dev_lm95234_thermaltrip_set
+ *                   
+ * Description:     Configure thermal trip point for LM95234
+ * @param           port - I2C port
+ * @param           address - I2C address
+ * @param           pin_mask - pin mask b0 for tcrit 1, b1 for tcrit 2, b2 for tcrit 3
+ * @param           temp_c - temperature in Celsius
+ * @return          NA
+ * @note    
+ *****************************************************************************/
+void dev_lm95234_thermaltrip_set(uint8_t port, uint8_t address, uint8_t pin_mask, uint8_t temp_c)
+{
+	for (uint8_t pin = 0; pin<3; pin++) {
+		uint8_t en_mask = 0;
+		
+		if (pin_mask & BIT(pin)) {
+			en_mask = BIT_MASK(5); // Remote 1,2,3,4 and local channel are enabled
+		}
+
+		dev_lm95234_access(WRITE_LM95234, port, address, LM95234_REG_MSK_TCRIT(pin), &en_mask);
+
+		if (!en_mask) {
+			continue;
+		}
+
+		switch (pin) {
+			case 0:
+				dev_lm95234_access(WRITE_LM95234, port, address, LM95234_REG_TCRIT(1), &temp_c);  // Remote 1 Tcrit-1 Limit (used by TCRIT1 error events)
+				dev_lm95234_access(WRITE_LM95234, port, address, LM95234_REG_TCRIT(2), &temp_c);  // Remote 2 Tcrit-1 Limit (used by TCRIT1 error events)
+				break;
+			case 1:
+				dev_lm95234_access(WRITE_LM95234, port, address, LM95234_REG_TCRIT(9), &temp_c);  // Remote 1 Tcrit-2 and Tcrit3 Limit (used by TCRIT2 and TCRIT3 error events)
+				dev_lm95234_access(WRITE_LM95234, port, address, LM95234_REG_TCRIT(10), &temp_c); // Remote 2 Tcrit-2 and Tcrit3 Limit (used by TCRIT2 and TCRIT3 error events)
+				dev_lm95234_access(WRITE_LM95234, port, address, LM95234_REG_TCRIT(3), &temp_c);  // Remote 3 Tcrit Limit (used by TCRIT1, TCRIT2 and TCRIT3 error events)
+				dev_lm95234_access(WRITE_LM95234, port, address, LM95234_REG_TCRIT(4), &temp_c);  // Remote 4 Tcrit Limit (used by TCRIT1, TCRIT2 and TCRIT3 error events)
+				break;
+			case 2:
+				dev_lm95234_access(WRITE_LM95234, port, address, LM95234_REG_TCRIT(9), &temp_c);  // Remote 1 Tcrit-2 and Tcrit3 Limit (used by TCRIT2 and TCRIT3 error events)
+				dev_lm95234_access(WRITE_LM95234, port, address, LM95234_REG_TCRIT(10), &temp_c);  // Remote 2 Tcrit-2 and Tcrit3 Limit (used by TCRIT2 and TCRIT3 error events)
+				break;
+			default:
+				break;
+		}
+		dev_lm95234_access(WRITE_LM95234, port, address, LM95234_REG_TCRIT(0), &temp_c);  // Local Tcrit Limit
+	}
+}
+
+/*****************************************************************************
+ * Function name:   dev_lm95234_thermaltrip_status_get
+ *                   
+ * Description:     Get thermal trip status for LM95234
+ * @param           port - I2C port
+ * @param           address - I2C address
+ * @param           sensor - sensor index b0 for local sensor, b1 for remote 1 sensor, b2 for remote 2 sensor, b3 for remote 3 sensor, b4 for remote 4 sensor
+ * @return          pin mask 0 for tcrit pin 1, 1 for tcrit pin 2, 2 for tcrit pin 3
+ *****************************************************************************/
+uint8_t dev_lm95234_thermaltrip_status_get(uint8_t port, uint8_t address, uint8_t *sensor)
+{
+	uint8_t pin = 0;
+	uint8_t status = 0;
+	dev_lm95234_access(READ_LM95234, port, address, LM95234_REG_STS_TCRIT1, &status);
+	if (status > 0) {
+		pin = BIT(0);
+		*sensor = status;
+	}
+	dev_lm95234_access(READ_LM95234, port, address, LM95234_REG_STS_TCRIT2, &status);
+	if (status > 0) {
+		pin |= BIT(1);
+		*sensor |= status;
+	}
+	dev_lm95234_access(READ_LM95234, port, address, LM95234_REG_STS_TCRIT3, &status);
+	if (status > 0) {
+		pin |= BIT(2);
+		*sensor |= status;
+	}
+
+	return pin;
+}
+
+/*****************************************************************************
  * Function name:   dev_lm95234_init
  *                   
  * Description:     config device
- * @param           
+ * @param           port - I2C port
+ * @param           address - I2C address
  * @return          NA         
  * @note    
  *****************************************************************************/
@@ -85,7 +166,9 @@ void dev_lm95234_init(uint8_t port, uint8_t address){
  * Function name:   dev_lm95234_read_temp
  *                   
  * Description:     Read signed tempareture by LM95234
- * @param           
+ * @param           sensor - sensor index
+ * @param           port - I2C port
+ * @param           address - I2C address
  * @return          reture the current tempareture         
  * @note    
  *****************************************************************************/
@@ -104,5 +187,3 @@ uint16_t dev_lm95234_read_temp(DEV_LM95234_SENSOR sensor, uint8_t port, uint8_t 
 	temp = ((ret[0] == 0) && (ret[1]) == 0) ? (data[0] << 8 | data[1]) : 0xFFFF;
 	return temp;
 }
-
-

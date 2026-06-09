@@ -3,9 +3,14 @@
  ******************************************************************************
  */
 
-
 #include "u_numbers.h"
 
+/**
+ * u_num_temp_flt2fix - Convert floating point temperature to fixed point format
+ * @flt: Floating point temperature value
+ *
+ * Return: Fixed point temperature representation
+ */
 TtempFix u_num_temp_flt2fix(TtempFlt flt)
 {
 	TtempFix fix = {0x001F};
@@ -31,6 +36,12 @@ TtempFix u_num_temp_flt2fix(TtempFlt flt)
 	return fix;
 }
 
+/**
+ * u_num_temp_fix2flt - Convert fixed point temperature to floating point format
+ * @fix: Fixed point temperature value
+ *
+ * Return: Floating point temperature representation
+ */
 TtempFlt u_num_temp_fix2flt(TtempFix fix)
 {
 	TtempFlt flt = 0.0;
@@ -41,6 +52,12 @@ TtempFlt u_num_temp_fix2flt(TtempFix fix)
 	return flt;
 }
 
+/**
+ * u_num_temp_fltTof16 - Convert floating point temperature to F16 format
+ * @flt: Floating point temperature value
+ *
+ * Return: F16 temperature representation with saturation handling
+ */
 TtempF16 u_num_temp_fltTof16(TtempFlt flt)
 {
 	TtempF16 f16;
@@ -58,9 +75,13 @@ TtempF16 u_num_temp_fltTof16(TtempFlt flt)
 	return f16;
 }
 
+/**
+ * u_num_temp_f16Toflt - Convert F16 temperature to floating point format
+ * @f16: F16 temperature value
+ *
+ * Return: Floating point temperature representation
+ */
 TtempFlt u_num_temp_f16Toflt(TtempF16 f16)
 {
 	return (TtempFlt)((1.0 / 256) * (int16_t)f16.u16);
 }
-
-

@@ -5,10 +5,20 @@
 
 #include "u_time.h"
 #include <stdio.h>
+
 static uint8_t _s_days_per_month[] = {
- 	31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31
+	31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31
 };
 
+/**
+ * u_time_unix2rtc - Convert Unix timestamp to RTC timestamp
+ * @ts: Unix timestamp (seconds since 1970-01-01 00:00:00 UTC)
+ *
+ * Converts a Unix timestamp to an RTC timestamp structure with
+ * timezone adjustment for UTC+8.
+ *
+ * Return: RTC timestamp structure
+ */
 T_RTC_TIMESTAMP u_time_unix2rtc(T_UNIX_TIMESTAMP ts)
 {
 	T_RTC_TIMESTAMP rtc = {UNIX_EPOCH_YEAR, 1, 1, 0, 0, 0};
@@ -60,11 +70,18 @@ T_RTC_TIMESTAMP u_time_unix2rtc(T_UNIX_TIMESTAMP ts)
 
 	rtc.u8sec += rest;
 
-//	LOG("%d ==> %04d-%02d-%02d %02d:%02d:%02d", ts, rtc.u16year, rtc.u8mon, rtc.u8day, rtc.u8hrs, rtc.u8min, rtc.u8sec);
-
 	return rtc;
 }
 
+/**
+ * u_time_rtc2unix - Convert RTC timestamp to Unix timestamp
+ * @pRtc: Pointer to RTC timestamp structure
+ *
+ * Converts an RTC timestamp structure to Unix timestamp with
+ * timezone adjustment for UTC+8.
+ *
+ * Return: Unix timestamp (seconds since 1970-01-01 00:00:00 UTC)
+ */
 T_UNIX_TIMESTAMP u_time_rtc2unix(T_RTC_TIMESTAMP * pRtc)
 {
 	T_UNIX_TIMESTAMP ts = 0;
@@ -89,19 +106,30 @@ T_UNIX_TIMESTAMP u_time_rtc2unix(T_RTC_TIMESTAMP * pRtc)
 	ts += pRtc->u8sec;
 	ts -= (8 * SECONDS_PER_HOUR);
 
-//	LOG("%04d-%02d-%02d %02d:%02d:%02d ==> %d", pRtc->u16year, pRtc->u8mon, pRtc->u8day, pRtc->u8hrs, pRtc->u8min, pRtc->u8sec, ts);
-
 	return ts;
 }
 
+/**
+ * u_time_unix2str - Convert Unix timestamp to formatted string
+ * @ts: Unix timestamp (seconds since 1970-01-01 00:00:00 UTC)
+ * @pStr: Output buffer for formatted date-time string (YYYY-MM-DD HH:MM:SS)
+ *
+ * Converts a Unix timestamp to a human-readable date-time string.
+ */
 void u_time_unix2str(T_UNIX_TIMESTAMP ts, char * pStr)
 {
 	T_RTC_TIMESTAMP rtc = u_time_unix2rtc(ts);
 	sprintf(pStr, "%04d-%02d-%02d %02d:%02d:%02d", rtc.u16year, rtc.u8mon, rtc.u8day, rtc.u8hrs, rtc.u8min, rtc.u8sec);
 }
 
+/**
+ * u_time_rtc2str - Convert RTC timestamp to formatted string
+ * @pRtc: Pointer to RTC timestamp structure
+ * @pStr: Output buffer for formatted date-time string (YYYY-MM-DD HH:MM:SS)
+ *
+ * Converts an RTC timestamp structure to a human-readable date-time string.
+ */
 void u_time_rtc2str(T_RTC_TIMESTAMP * pRtc, char * pStr)
 {
 	sprintf(pStr, "%04d-%02d-%02d %02d:%02d:%02d", pRtc->u16year, pRtc->u8mon, pRtc->u8day, pRtc->u8hrs, pRtc->u8min, pRtc->u8sec);
 }
-

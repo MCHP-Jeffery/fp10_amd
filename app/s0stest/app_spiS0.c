@@ -6,7 +6,7 @@
 #include "app_spiS0.h"
 #include "acpiplanes.h"
 #include "app_pseq.h"
-#include <drivers/espi.h>
+#include <zephyr/drivers/espi.h>
 #include "u_misc.h"
 #include "f_nv_options.h"
 #include "dev_utility.h"
@@ -25,7 +25,7 @@ LOG_MODULE_REGISTER(s0s_test, CONFIG_S0S_TEST_LOG_LEVEL);
 #define LOGS0S(frmt, ...)             while(0){}
 #endif
 
-#define ESPI_DEV      DT_LABEL(DT_NODELABEL(espi0))
+#define ESPI_DEV      DT_NODELABEL(espi0)
 
 void app_spiS0_testEnable(void);
 void app_spiS0_testDisable(void);
@@ -34,9 +34,8 @@ static const struct device *espi_dev;
 static struct k_timer _s_tidSpiTest;
 static struct k_timer _s_tidSpiTegr;
 static enum system_power_state _s_lastPwrSt = SYSTEM_INIT_STATE;
-static struct k_work_poll _s_evtIdBM_work;
-static struct k_poll_event _s_evtIdBM_work_event;
-static struct k_poll_signal _s_evtIdBM_work_signal;
+static struct k_work _s_evtIdBM_work;
+static volatile int _s_evtIdBM_event;
 uint8_t g_ui8ESPIFaProcessing = 0;
 
 #define APP_SPIS0_BLANK_CHKSUM  0x87654321
@@ -53,7 +52,10 @@ static uint32_t _s_goldChkSum = APP_SPIS0_BLANK_CHKSUM;
 #define isMAFS                    (S0S_TEST_BY_MAFS == _s_spiS0test.testType)
 
 #define ESPI_FLASH_ACCESS_TIMEOUT            100 // each eSPI Flash Access transaction needs 100ms timeout
-
+/* While issuing flash erase command, it should be ensured that the transfer
+ * length specified is non-zero.
+ */
+#define ESPI_FLASH_ERASE_DUMMY		0x01ul
 typedef enum {
 	S0S_DISABLED = 0,
 	S0S_IDLE,
@@ -348,7 +350,7 @@ void _spi_helper_erase(uint32_t addr)
 		do {
 			pckt.buf = NULL;
 			pckt.flash_addr = addr;
-			pckt.len = 0;
+			pckt.len = ESPI_FLASH_ERASE_DUMMY;
 			ret = espi_flash_erase(espi_dev, &pckt);
 			if (ret) {
 				LOG_ERR("Erase spiAddr %06X gets error! retry ...", addr);
@@ -577,7 +579,8 @@ bool _spi_s0_sharing_tester()
 
 static void _spi_S0_sharing_stateMachine (struct k_timer *timer)
 {
-	k_poll_signal_raise(&_s_evtIdBM_work_signal, 0x10);
+	_s_evtIdBM_event = 0x10;
+	k_work_submit(&_s_evtIdBM_work);
 }
 
 static void _spi_S0_sharing_stateMachine2 ()
@@ -660,15 +663,18 @@ static void _spi_S0_sharing_stateMachine2 ()
 	}
 }
 
+/**
+ * @brief Initialize SPI S0 test module
+ */
 void app_spiS0_Init(void)
 {
 	LOGS0S("%s: Entry", __FUNCTION__);
 
 	memset(&_s_spiS0test, 0, sizeof(_s_spiS0test));
 
-	espi_dev = device_get_binding(ESPI_DEV);
-	if (!espi_dev) {
-		LOGS0S("Fail to find %s", ESPI_DEV);
+	espi_dev = DEVICE_DT_GET(ESPI_DEV);
+	if (!device_is_ready(espi_dev)) {
+		LOG_ERR("ESPI Device not ready");
 		return;
 	}
 
@@ -689,22 +695,17 @@ void app_spiS0_Init(void)
 
 	// init event
 	void _s_bmEvent(struct k_work *w);
-	k_poll_signal_init(&_s_evtIdBM_work_signal);
-	k_poll_event_init(&_s_evtIdBM_work_event,
-					  K_POLL_TYPE_SIGNAL,
-					  K_POLL_MODE_NOTIFY_ONLY,
-					  &_s_evtIdBM_work_signal);
-	k_work_poll_init(&_s_evtIdBM_work, _s_bmEvent);
-	k_work_poll_submit(
-		&_s_evtIdBM_work,
-		&_s_evtIdBM_work_event, 1,
-		K_FOREVER);
+	k_work_init(&_s_evtIdBM_work, _s_bmEvent);
 
 	GET_NV_OPTIONS(spi_ba_Type, _s_spiS0test.testType);
 
 	LOGS0S("%s: Exit", __FUNCTION__);
 }
 
+/**
+ * @brief Quick test wrapper for SPI S0 test cases
+ * @param testCase Test case number to execute
+ */
 void app_spiS0_quickTestWrapper(uint8_t testCase)
 {
 	switch (testCase) {
@@ -714,7 +715,8 @@ void app_spiS0_quickTestWrapper(uint8_t testCase)
 		case 4:   // _spiS0_fillRom(0);    Region specified by _s_spiS0test
 		case 3:   // _spiS0_perfBenchmark(1); Hardcoded 500KB Region
 		case 2:   // _spiS0_perfBenchmark(0); Hardcoded 120KB Region
-			k_poll_signal_raise(&_s_evtIdBM_work_signal, testCase);
+			_s_evtIdBM_event = testCase;
+			k_work_submit(&_s_evtIdBM_work);
 			break;
 		case 1:  // enable stress tress
 			_s_spiS0test.testInterval = 512;
@@ -754,14 +756,15 @@ static void _spiS0_perfBenchmark(bool expandTestRegion)
 
 	// step 04, stop RTOS timer, so this benchmark will be run as top priority
 	//RTOS_TIMER_halt();
-
+/* 
+FWDEV-125773: System can't boot after running ESPI stress and then do G3 with TI PD
 	// step 05, prepare EC SIG
 	_spi_helper_read(0, _SPI_S0_TEST_BUFFER_SIZE, _s_testBuf);
 	for (uint32_t i = 0x10; i < _SPI_S0_TEST_BUFFER_SIZE; i++) {
 		_s_testBuf[i] = 0x00;
 	}
 	_spi_helper_write(0, _SPI_S0_TEST_BUFFER_SIZE, _s_testBuf);
-
+*/
 	LOGS0S("spiS0_perfBenchmark start, maxAddr = 0x%06X", maxAddr);
 
 	// init data buffer
@@ -962,10 +965,13 @@ static void _spiS0_fillRom(uint8_t pad)
 	_s_goldChkSum = APP_SPIS0_BLANK_CHKSUM;
 }
 
-//static void _s_bmEvent(uint16_t evt)
+/**
+ * @brief Work handler for benchmark events
+ * @param w Pointer to work item
+ */
 void _s_bmEvent(struct k_work *w)
 {
-	int evt = _s_evtIdBM_work_signal.result;
+	int evt = _s_evtIdBM_event;
 
 	switch (evt) {
 		case 0x10:
@@ -989,18 +995,14 @@ void _s_bmEvent(struct k_work *w)
 		case 2:
 			_spiS0_perfBenchmark(0);
 			break;
-		default:
-			break;
+	default:
+		break;
 	}
-
-	_s_evtIdBM_work_event.state = K_POLL_STATE_NOT_READY;
-	_s_evtIdBM_work_signal.signaled = 0;
-	k_work_poll_submit(
-		&_s_evtIdBM_work,
-		&_s_evtIdBM_work_event, 1,
-		K_FOREVER);
 }
 
+/**
+ * @brief Enable SPI S0 test
+ */
 void app_spiS0_testEnable(void)
 {
 	if (!_s_spiS0test.testInterval)
@@ -1064,6 +1066,9 @@ void app_spiS0_testEnable(void)
 #endif
 }
 
+/**
+ * @brief Disable SPI S0 test
+ */
 void app_spiS0_testDisable(void)
 {
 	// Disable timer
@@ -1099,9 +1104,12 @@ void app_spiS0_testDisable(void)
 	LOGS0S("Test disabled!");
 }
 
-/*
- * 0/1 - test interval (ms)
- *
+/**
+ * @brief ACPI handler for SPI S0 test
+ * @param isRead Read or write operation flag
+ * @param ui8Idx Index of the data
+ * @param pui8Data Pointer to data buffer
+ * @return 1 on success, 0 on failure
  */
 uint8_t app_spiS0_AcpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
 {
@@ -1173,4 +1181,3 @@ uint8_t app_spiS0_AcpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Dat
 
 	return 0;
 }
-

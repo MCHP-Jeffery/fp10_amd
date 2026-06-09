@@ -98,8 +98,6 @@ This feature describes how EC to handle with the PD controller to meet AMD CRB U
 
 Firmware Requirements Document Reference
 ================================
-https://confluence.amd.com/pages/viewpage.action?pageId=59819525
-
 
 Feature Execution Flow
 ================================

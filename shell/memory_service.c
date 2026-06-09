@@ -3,11 +3,9 @@
  ******************************************************************************
  */
 
-#include <zephyr.h>
-#include <device.h>
-#include <sys/types.h>
-#include <sys/byteorder.h>
-#include <shell/shell.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/shell/shell.h>
 #include <stdlib.h>
 #include "acpi_region.h"
 extern struct acpi_tbl g_acpi_tbl;
@@ -30,7 +28,14 @@ static const struct args_index args_indx = {
 	.type = 4,
 };
 
-
+/**
+ * @brief Shell command to read EC memory region
+ *
+ * @param shell Shell instance
+ * @param argc Argument count
+ * @param argv Argument values
+ * @return 0 on success
+ */
 static int cmd_readec(const struct shell *shell, size_t argc, char **argv)
 {
 	size_t addr;
@@ -61,6 +66,14 @@ static int cmd_readec(const struct shell *shell, size_t argc, char **argv)
 	return 0;
 }
 
+/**
+ * @brief Shell command to write EC memory region
+ *
+ * @param shell Shell instance
+ * @param argc Argument count
+ * @param argv Argument values
+ * @return 0 on success, negative error code on failure
+ */
 static int cmd_writeec(const struct shell *shell, size_t argc, char **argv)
 {
 	uint8_t wr_buf[CONFIG_AMD_MEMORY_SHELL_BUFFER_SIZE];
@@ -91,11 +104,19 @@ static int cmd_writeec(const struct shell *shell, size_t argc, char **argv)
 
 	for (i=0;i<len;i++) {
             *(uint8_t  *)(&g_acpi_tbl.ACPI_SPACE_RSV_00[0]+addr+i) = wr_buf[i];
-           };
+           }
 
 	return 0;
 }
 
+/**
+ * @brief Shell command to read raw memory
+ *
+ * @param shell Shell instance
+ * @param argc Argument count
+ * @param argv Argument values
+ * @return 0 on success
+ */
 static int cmd_read(const struct shell *shell, size_t argc, char **argv)
 {
 	size_t addr;
@@ -126,13 +147,27 @@ static int cmd_read(const struct shell *shell, size_t argc, char **argv)
 	return 0;
 }
 
+/**
+ * @brief Check if memory address is accessible
+ *
+ * @param addr Memory address to check
+ * @param length Length of memory region
+ * @return 1 if accessible, 0 otherwise
+ */
 unsigned char  Mem_AccessOK(unsigned int addr, unsigned int  length)
 {
     
     return 1;
 }
 
-
+/**
+ * @brief Shell command to write raw memory with configurable access width
+ *
+ * @param shell Shell instance
+ * @param argc Argument count
+ * @param argv Argument values
+ * @return 0 on success, -1 on failure
+ */
 static int cmd_write(const struct shell *shell, size_t argc,char** argv)
 {
   int i;

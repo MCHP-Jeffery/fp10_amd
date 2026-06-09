@@ -6,7 +6,7 @@
 #ifndef __U_MISC_H__
 #define __U_MISC_H__
 
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 
 uint8_t u_misc_u8BitCount(uint8_t d);
 uint8_t u_misc_u16BitCount(uint16_t d);

@@ -1,12 +1,12 @@
 /**
-* Copyright (c) 2019 Intel Corporation
-* Modifications copyright (c) 2023 Advanced Micro Devices, Inc.
-*/
+ * Copyright (c) 2019 Intel Corporation
+ * Modifications copyright (c) 2023 Advanced Micro Devices, Inc.
+ */
 #include <errno.h>
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <soc.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "sci.h"
 #include "smc.h"
 #include "smchost.h"
@@ -43,7 +43,10 @@ void sci_queue_flush(void)
 	k_msgq_purge(&sci_msgq);
 }
 
-/* System control interrupt are used to notify OS of ACPI events,
+/**
+ * @brief Generate a System Control Interrupt pulse.
+ *
+ * System control interrupt are used to notify OS of ACPI events,
  * Do not send SCI when not in acpi mode or system is in Sx.
  * SCI is a pulse so need to send a eSPI virtual wire packet with zero then
  * then another eSPI VW packet with one.
@@ -52,12 +55,12 @@ void sci_queue_flush(void)
  */
 void generate_sci(void)
 {
-#ifdef CONFIG_SMCHOST_SCI_OVER_ESPI
+#if CONFIG_SMCHOST_SCI_OVER_ESPI
 	int ret;
-#endif	
+#endif
 		int key = irq_lock();
 
-#ifdef CONFIG_SMCHOST_SCI_OVER_ESPI
+#if CONFIG_SMCHOST_SCI_OVER_ESPI
 		ret = espihub_send_vw(ESPI_VWIRE_SIGNAL_SCI, ESPIHUB_VW_LOW);
 		if (ret) {
 			LOG_WRN("SCI failed");
@@ -69,12 +72,17 @@ void generate_sci(void)
 			LOG_WRN("SCI failed");
 		}
 #else
-		gpio_write_pin(EC_SCI_N, 1);
+	#if CONFIG_SOC_FAMILY_MEC
+		gpio_write_pin(EC_APU_SCI, 1);
 		k_busy_wait(6);	//6us
-		gpio_write_pin(EC_SCI_N, 0);
+		gpio_write_pin(EC_APU_SCI_N, 0);
+	#else
+		gpio_write_pin(EC_APU_SCI_N, 0);
+		k_busy_wait(6);	//6us
+		gpio_write_pin(EC_APU_SCI_N, 1);
+	#endif
 #endif
 		irq_unlock(key);
-
 }
 
 /**
@@ -83,6 +91,7 @@ void generate_sci(void)
  */
 void check_sci_queue(void)
 {
+
 	if (k_msgq_num_used_get(&sci_msgq) == 0) {
 		acpi_set_flag(ACPI_EC_0, ACPI_FLAG_SCIEVENT, 0);
 	} else {

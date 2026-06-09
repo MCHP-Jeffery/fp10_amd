@@ -17,6 +17,12 @@
 extern bool g_isUartDonglePresent;
 extern bool g_isUdcPresent;
 
+
+/**
+ * @brief Refresh udc status.
+ */
+void app_udc_refreshUdcStatus(void);
+
 /**
  * @brief Refresh udc status.
  */

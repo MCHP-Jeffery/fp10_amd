@@ -214,30 +214,6 @@ Plane ID (ECRAMx31) = 0xE2
 
 For virtual wires controlling, the whole EC registers of virtual wires are exported into this plane. Upper software can check the VW status or trigger S-to-M VWs by it. There are two kinds of register: M-to-S and S-to-M.
 
-Master-to-Slave VW registers, 96-bit length (or 12 bytes) of each. Definition as below:
-
-   .. figure:: vw_ch1.PNG
-      :width: 600px
-      :name: vw_ch1
-
-   .. figure:: vw_ch2.PNG
-      :width: 600px
-      :name: vw_ch2
-
-Slave-to-Master VW, 64-bit length (or 8 bytes) of each. Definition as below:
-
-   .. figure:: vw_ch3.PNG
-      :width: 600px
-      :name: vw_ch3
-
-   .. figure:: vw_ch4.PNG
-      :width: 600px
-      :name: vw_ch4
-
-   .. figure:: vw_ch5.PNG
-      :width: 600px
-      :name: vw_ch5
-
 EC has totally 11 M-to-S registers and 7 S-to-M registers, in other word, the EC hardware can monitor at most 11 groups of M-to-S VWs. For example, according to eSPI spec, the PLTRST# signal is bit 1 of index 0x03. “M2S VW Group 1” is assigned for this index. As thus, upper software can check bit 72 (SRC1) of “M2S VW Group 1” to know the current signal status. By checking the mapping table below, bit 72 (SRC1) of “M2S VW Group 1” is at 
 Page = 0, Offset = 0x15 - [79:72] of M2S VW Group 1
 

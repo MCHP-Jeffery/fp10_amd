@@ -158,20 +158,20 @@ uint8_t u_misc_u64lowestOneBit(uint64_t d, uint32_t startPos)
  * Functions for pseudo-random numbers
  */
 
-//
-// set seed of pseudo-random numbers array
-//
 static uint32_t _s_pr_next;
 
+/**
+ * Set seed of pseudo-random numbers array
+ */
 void u_misc_pr_srand(uint32_t s)
 {
 	_s_pr_next = s;
 }
 
-//
-// get one 16-bit number
-//
-uint16_t u_misc_pr_rand()
+/**
+ * Get one 16-bit pseudo-random number
+ */
+uint16_t u_misc_pr_rand(void)
 {
 	_s_pr_next = _s_pr_next * 1103515245ul + 12345;  
 	return((uint16_t)(_s_pr_next / 65536) % 32768);
@@ -229,6 +229,3 @@ uint32_t u_misc_pr_verifyRandArray (uint16_t seed, void * pBuf, uint32_t size)
     return size;        // return size means no error be found.
                         // return other value (less than size) means the offset the error being detected.
 }
-
-
-

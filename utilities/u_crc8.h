@@ -7,7 +7,7 @@
 #ifndef __U_CRC8_H__
 #define __U_CRC8_H__
 
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 
 typedef enum {
 	U_CRC8_ALG_CRC8     = 0,

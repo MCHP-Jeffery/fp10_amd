@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
 
 target_sources_ifdef(CONFIG_SAF_SPI_GIGADEVICE app
     PRIVATE

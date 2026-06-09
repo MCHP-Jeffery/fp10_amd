@@ -8,30 +8,43 @@
 #include "acpiplanes.h"
 
 /* ************************** *
+ *       Static Valuable      *
+ * ************************** */
+static uint8_t _s_pageSelector = 0;
+
+/* ************************** *
  *       Global Valuable      *
  * ************************** */
+#if CONFIG_USBC_DRIVERS
 extern PD_VR_CTRL_STATUS g_pdCtrlSt[2];  /* PDFW version for two chips */
+#endif
 extern bool g_allow_BiosInfo_MacAddr_Report;
 /* extern value for error status */
 extern uint32_t g_ui32_pwrBtnMissCnt;
 extern uint32_t g_u32_vw_SlpMscCounter;
-extern uint32_t g_u32_vw_SlpZ8Counter;
-extern uint32_t g_u32_vw_SlpZ9Counter;
-extern uint32_t g_u32_vw_SlpZ10Counter;
+extern uint32_t g_u32_vw_SocLPCounter;
 extern uint32_t g_u32_vw_SMIOUTnCounter;
 extern uint32_t g_u32_vw_NMIOUTnCounter;
 extern uint32_t g_ioExpErrCnt;
+#if CONFIG_APP_THERMAL
 extern uint32_t g_u32ApmlErrCnt;
-
+#endif
 uint8_t g_u8Pd0Slot = 0xFF;
 uint8_t g_u8Pd1Slot = 0xFF;
 
 uint32_t g_u32ThermalTripCnt = 0;
 uint32_t g_u32ApuRstCnt = 0;
 uint32_t g_u32ChgProchotLCnt = 0;
-uint8_t g_nicMacAddr[48];
-uint8_t g_biosVer[48];
 
+uint8_t g_biosVer[36] = {0};
+uint8_t g_nicMacAddr[6] = {0};
+uint8_t g_cpuId[16];
+uint8_t g_cpuOpn[32];
+uint8_t g_cpuSn[8] = {0};
+bool biosVer_ready;
+bool nicMacAddr_ready;
+bool cpuId_ready;
+bool cpuOpn_ready;
 /* ************************** *
  *       External Handlers    *
  * ************************** */
@@ -46,22 +59,28 @@ uint8_t fwSt_PdVersion2_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8D
 uint8_t fwSt_Statistic_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data);
 uint8_t fwSt_MacAddr_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data);
 uint8_t fwSt_BiosVer_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data);
+uint8_t fwSt_CpuId_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data);
 
 /* ************************** *
  *       Module functions     *
  * ************************** */
+
+/**
+ * @brief Initialize firmware status module and register ACPI plane handlers
+ */
 void fwSt_init()
 {
 	// register planes
 	md_acpiplanes_register_fun(fwSt_EcSig_Handler,       0xD0);
 	md_acpiplanes_register_fun(fwSt_PdVersion1_Handler,  0xD1);
 	md_acpiplanes_register_fun(fwSt_Statistic_Handler,   0xD2);
-#ifdef CONFIG_POWER_SOURCE_MANAGEMENT
+#if CONFIG_POWER_SOURCE_MANAGEMENT
 	md_acpiplanes_register_fun(board_pwrSrc_fwStHandler, 0xD3);
 #endif /* CONFIG_POWER_SOURCE_MANAGEMENT */
 	md_acpiplanes_register_fun(fwSt_PdVersion2_Handler,  0xD4);
 	md_acpiplanes_register_fun(fwSt_MacAddr_Handler,     0xD5);
 	md_acpiplanes_register_fun(fwSt_BiosVer_Handler,     0xD6);
+	md_acpiplanes_register_fun(fwSt_CpuId_Handler,       0xD7);
 }
 
 /*
@@ -105,7 +124,7 @@ uint8_t fwSt_EcSig_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
  */
 uint8_t fwSt_PdVersion1_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
 {
-
+#if CONFIG_USBC_DRIVERS
 	if (isRead) {
 		switch ( ui8Idx ) {
 			/* Mode */
@@ -127,10 +146,16 @@ uint8_t fwSt_PdVersion1_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8D
 				break;
 			/* Customer version */
 			case 0x07:
+				*pui8Data = g_pdCtrlSt[0].EE;
+				break;
 			case 0x08:
+				*pui8Data = g_pdCtrlSt[0].Custom[2];
+				break;
 			case 0x09:
+				*pui8Data = g_pdCtrlSt[0].Custom[1];
+				break;
 			case 0x0A:
-				*pui8Data = g_pdCtrlSt[0].Custom[ui8Idx - 7];
+				*pui8Data = g_pdCtrlSt[0].Custom[0];
 				break;
 			/* SKU */
 			case 0x0B:
@@ -199,7 +224,7 @@ uint8_t fwSt_PdVersion1_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8D
 				break;
 		}
 	}
-
+#endif
 	return 1;
 }
 
@@ -211,7 +236,7 @@ uint8_t fwSt_PdVersion1_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8D
  */
 uint8_t fwSt_PdVersion2_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
 {
-
+#if CONFIG_USBC_DRIVERS
 	if (isRead) {
 		switch ( ui8Idx ) {
 			/* Mode */
@@ -233,10 +258,16 @@ uint8_t fwSt_PdVersion2_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8D
 				break;
 			/* Customer version */
 			case 0x07:
+				*pui8Data = g_pdCtrlSt[1].EE;
+				break;
 			case 0x08:
+				*pui8Data = g_pdCtrlSt[1].Custom[2];
+				break;
 			case 0x09:
+				*pui8Data = g_pdCtrlSt[1].Custom[1];
+				break;
 			case 0x0A:
-				*pui8Data = g_pdCtrlSt[1].Custom[ui8Idx - 7];
+				*pui8Data = g_pdCtrlSt[1].Custom[0];
 				break;
 			/* SKU */
 			case 0x0B:
@@ -305,256 +336,162 @@ uint8_t fwSt_PdVersion2_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8D
 				break;
 		}
 	}
-
+#endif
 	return 1;
 }
 
+/**
+ * @brief Handler for MAC address ACPI plane read/write operations
+ */
 uint8_t fwSt_MacAddr_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
 {
 	if (ui8Idx >= MD_ACPI_HYPERPLANE_SELECTOR_OFFSET)
 		return 0;
 
-	if (isRead) {
-		switch ( ui8Idx ) {
-			/* 6 bytes for one packet and max 4 packets */
-			case 0x00:
-			case 0x01:
-			case 0x02:
-			case 0x03:
-			case 0x04:
-			case 0x05:
-			case 0x06:
-			case 0x07:
-			case 0x08:
-			case 0x09:
-			case 0x0A:
-			case 0x0B:
-			case 0x0C:
-			case 0x0D:
-			case 0x0E:
-			case 0x0F:
-			case 0x10:
-			case 0x11:
-			case 0x12:
-			case 0x13:
-			case 0x14:
-			case 0x15:
-			case 0x16:
-			case 0x17:
-			case 0x18:
-			case 0x19:
-			case 0x1A:
-			case 0x1B:
-			case 0x1C:
-			case 0x1D:
-			case 0x1E:
-			case 0x1F:
-			case 0x20:
-			case 0x21:
-			case 0x22:
-			case 0x23:
-			case 0x24:
-			case 0x25:
-			case 0x26:
-			case 0x27:
-			case 0x28:
-			case 0x29:
-			case 0x2A:
-			case 0x2B:
-			case 0x2C:
-			case 0x2D:
-			case 0x2E:
-			case 0x2F:
-				*pui8Data = g_nicMacAddr[ui8Idx];
-				break;
-			default:
-				break;
+	/* set the page selector from 0x30. While the date is from 0x00 to 0x2F */
+	if (ui8Idx == 0x30) {
+		if (isRead) {
+			*pui8Data = _s_pageSelector;
+		} else {
+			_s_pageSelector = *pui8Data;
 		}
+		return 1;
 	} else {
-		switch ( ui8Idx ) {
-			/* 6 bytes for one packet and max 4 packets */
-			case 0x00:
-			case 0x01:
-			case 0x02:
-			case 0x03:
-			case 0x04:
-			case 0x05:
-			case 0x06:
-			case 0x07:
-			case 0x08:
-			case 0x09:
-			case 0x0A:
-			case 0x0B:
-			case 0x0C:
-			case 0x0D:
-			case 0x0E:
-			case 0x0F:
-			case 0x10:
-			case 0x11:
-			case 0x12:
-			case 0x13:
-			case 0x14:
-			case 0x15:
-			case 0x16:
-			case 0x17:
-			case 0x18:
-			case 0x19:
-			case 0x1A:
-			case 0x1B:
-			case 0x1C:
-			case 0x1D:
-			case 0x1E:
-			case 0x1F:
-			case 0x20:
-			case 0x21:
-			case 0x22:
-			case 0x23:
-			case 0x24:
-			case 0x25:
-			case 0x26:
-			case 0x27:
-			case 0x28:
-			case 0x29:
-			case 0x2A:
-			case 0x2B:
-			case 0x2C:
-			case 0x2D:
-			case 0x2E:
-			case 0x2F:
-				 g_nicMacAddr[ui8Idx] = *pui8Data;
-			   /* clear the write enable after any write. Make sure Bios only report one time after system power on */
-				 g_allow_BiosInfo_MacAddr_Report = false;
-				break;
-			default:
-				break;
+		uint8_t offset = _s_pageSelector * 0x30 + ui8Idx;
+		if (offset < sizeof(g_nicMacAddr)) {
+			if (isRead) {
+				*pui8Data = g_nicMacAddr[offset];
+			} else {
+				g_nicMacAddr[offset] = *pui8Data;
+				if (offset == (sizeof(g_nicMacAddr) - 1)) {
+					nicMacAddr_ready = true;
+					if (biosVer_ready & nicMacAddr_ready & cpuId_ready & cpuOpn_ready) {
+						/* clear the write enable after any write. Make sure
+						 * Bios only report one time after system power on
+						 */
+						g_allow_BiosInfo_MacAddr_Report = false;
+						extern void board_init_updateEcInfoEventTrigger(
+							void);
+						board_init_updateEcInfoEventTrigger();
+					}
+				}
+			}
+			return 1;
+		} else {
+			return 0;
 		}
 	}
-
 	return 1;
 }
 
+/**
+ * @brief Handler for BIOS version ACPI plane read/write operations
+ */
 uint8_t fwSt_BiosVer_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
+{
+
+	if (ui8Idx >= MD_ACPI_HYPERPLANE_SELECTOR_OFFSET)
+		return 0;
+
+	/* set the page selector from 0x30. While the date is from 0x00 to 0x2F */
+	if (ui8Idx == 0x30) {
+		if (isRead) {
+			*pui8Data = _s_pageSelector;
+		} else {
+			_s_pageSelector = *pui8Data;
+		}
+		return 1;
+	} else {
+		uint8_t offset = _s_pageSelector * 0x30 + ui8Idx;
+		if (offset < sizeof(g_biosVer)) {
+			if (isRead) {
+				*pui8Data = g_biosVer[offset];
+			} else {
+				g_biosVer[offset] = *pui8Data;
+				if (offset == (sizeof(g_biosVer) - 1)) {
+					biosVer_ready = true;
+					/* clear the write enable after any write. Make sure Bios
+					 * only report one time after system power on */
+					if (biosVer_ready & nicMacAddr_ready & cpuId_ready & cpuOpn_ready) {
+						g_allow_BiosInfo_MacAddr_Report = false;
+						extern void board_init_updateEcInfoEventTrigger(
+							void);
+						board_init_updateEcInfoEventTrigger();
+					}
+				}
+			}
+			return 1;
+		} else {
+			return 0;
+		}
+	}
+	return 1;
+}
+
+/**
+ * @brief Handler for CPU ID and related info ACPI plane read/write operations
+ */
+uint8_t fwSt_CpuId_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
 {
 	if (ui8Idx >= MD_ACPI_HYPERPLANE_SELECTOR_OFFSET)
 		return 0;
 
-	if (isRead) {
-		switch ( ui8Idx ) {
-			/* 6 bytes for one packet and max 4 packets */
-			case 0x00:
-			case 0x01:
-			case 0x02:
-			case 0x03:
-			case 0x04:
-			case 0x05:
-			case 0x06:
-			case 0x07:
-			case 0x08:
-			case 0x09:
-			case 0x0A:
-			case 0x0B:
-			case 0x0C:
-			case 0x0D:
-			case 0x0E:
-			case 0x0F:
-			case 0x10:
-			case 0x11:
-			case 0x12:
-			case 0x13:
-			case 0x14:
-			case 0x15:
-			case 0x16:
-			case 0x17:
-			case 0x18:
-			case 0x19:
-			case 0x1A:
-			case 0x1B:
-			case 0x1C:
-			case 0x1D:
-			case 0x1E:
-			case 0x1F:
-			case 0x20:
-			case 0x21:
-			case 0x22:
-			case 0x23:
-			case 0x24:
-			case 0x25:
-			case 0x26:
-			case 0x27:
-			case 0x28:
-			case 0x29:
-			case 0x2A:
-			case 0x2B:
-			case 0x2C:
-			case 0x2D:
-			case 0x2E:
-			case 0x2F:
-				*pui8Data = g_biosVer[ui8Idx];
-				break;
-			default:
-				break;
+	/* set the page selector from 0x30. While the date is from 0x00 to 0x2F */
+	if (ui8Idx == 0x30) {
+		if (isRead) {
+			*pui8Data = _s_pageSelector;
+		} else {
+			_s_pageSelector = *pui8Data;
 		}
+		return 1;
 	} else {
-		switch ( ui8Idx ) {
-			/* 6 bytes for one packet and max 4 packets */
-			case 0x00:
-			case 0x01:
-			case 0x02:
-			case 0x03:
-			case 0x04:
-			case 0x05:
-			case 0x06:
-			case 0x07:
-			case 0x08:
-			case 0x09:
-			case 0x0A:
-			case 0x0B:
-			case 0x0C:
-			case 0x0D:
-			case 0x0E:
-			case 0x0F:
-			case 0x10:
-			case 0x11:
-			case 0x12:
-			case 0x13:
-			case 0x14:
-			case 0x15:
-			case 0x16:
-			case 0x17:
-			case 0x18:
-			case 0x19:
-			case 0x1A:
-			case 0x1B:
-			case 0x1C:
-			case 0x1D:
-			case 0x1E:
-			case 0x1F:
-			case 0x20:
-			case 0x21:
-			case 0x22:
-			case 0x23:
-			case 0x24:
-			case 0x25:
-			case 0x26:
-			case 0x27:
-			case 0x28:
-			case 0x29:
-			case 0x2A:
-			case 0x2B:
-			case 0x2C:
-			case 0x2D:
-			case 0x2E:
-			case 0x2F:
-				 g_biosVer[ui8Idx] = *pui8Data;
-				 /* clear the write enable after any write. Make sure Bios only report one time after system power on */
-				 g_allow_BiosInfo_MacAddr_Report = false;
-				break;
-			default:
-				break;
+		uint8_t offset = _s_pageSelector * 0x30 + ui8Idx;
+		if (offset < sizeof(g_cpuOpn)) {
+			if (isRead) {
+				*pui8Data = g_cpuOpn[offset];
+			} else {
+				g_cpuOpn[offset] = *pui8Data;
+				if (offset == (sizeof(g_cpuOpn) - 1)) {
+					cpuOpn_ready = true;
+					/* clear the write enable after any write. Make sure Bios
+					 * only report one time after system power on */
+					if (biosVer_ready & nicMacAddr_ready & cpuId_ready & cpuOpn_ready) {
+						g_allow_BiosInfo_MacAddr_Report = false;
+						extern void board_init_updateEcInfoEventTrigger(
+							void);
+						board_init_updateEcInfoEventTrigger();
+					}
+				}
+			}
+			return 1;
+		} else if ((offset >= 0x20) && (offset <= 0x2F)) {
+			g_cpuId[offset - 0x20] = *pui8Data;
+			return 1;
+		} else if ((offset >= 0x30) && (offset <= 0x37)) {
+			/* Page 1: bytes 0-7 for Serial Number (SN) */
+			if (isRead) {
+				*pui8Data = g_cpuSn[offset - 0x30];
+			} else {
+				g_cpuSn[offset - 0x30] = *pui8Data;
+				if (offset == 0x37) {
+					cpuId_ready = true;
+					if (biosVer_ready & nicMacAddr_ready & cpuId_ready & cpuOpn_ready) {
+						/* clear the write enable after any write. Make sure
+						 * Bios only report one time after system power on
+						 */
+						g_allow_BiosInfo_MacAddr_Report = false;
+						extern void board_init_updateEcInfoEventTrigger(void);
+						board_init_updateEcInfoEventTrigger();
+					}
+				}
+			}
+			return 1;
+		} else {
+			return 0;
 		}
 	}
-
 	return 1;
+
 }
 
 #if 1
@@ -564,9 +501,9 @@ uint8_t fwSt_BiosVer_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data
  * 4 bytes little-endian g_ui32PwrBtnMissCnt
  * 4 bytes little-endian g_u32ChgProchotLCnt
  * 4 bytes little-endian g_u32_vw_SlpMscCounter
- * 4 bytes little-endian g_u32_vw_SlpZ8Counter
- * 4 bytes little-endian g_u32_vw_SlpZ9Counter
- * 4 bytes little-endian g_u32_vw_SlpZ10Counter
+ * 4 bytes little-endian g_u32_vw_SocLPCounter
+ * 4 bytes little-endian 0
+ * 4 bytes little-endian 0
  * 4 bytes little-endian g_u32_vw_SMIOUTnCounter 
  * 4 bytes little-endian g_u32_vw_NMIOUTnCounter
  * 4 bytes little-endian g_ioExpErrCnt
@@ -592,13 +529,13 @@ uint8_t fwSt_Statistic_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Da
 				*pui8Data = 0xFF & (g_u32_vw_SlpMscCounter  >> (8 * (ui8Idx - 16)));
 				break;
 			case 20: case 21: case 22: case 23:
-				*pui8Data = 0xFF & (g_u32_vw_SlpZ8Counter   >> (8 * (ui8Idx - 20)));
+				*pui8Data = 0xFF & (g_u32_vw_SocLPCounter   >> (8 * (ui8Idx - 20)));
 				break;
 			case 24: case 25: case 26: case 27:
-				*pui8Data = 0xFF & (g_u32_vw_SlpZ9Counter   >> (8 * (ui8Idx - 24)));
+				*pui8Data = 0xFF & (0   >> (8 * (ui8Idx - 24)));
 				break;
 			case 28: case 29: case 30: case 31:
-				*pui8Data = 0xFF & (g_u32_vw_SlpZ10Counter  >> (8 * (ui8Idx - 28)));
+				*pui8Data = 0xFF & (0  >> (8 * (ui8Idx - 28)));
 				break;
 			case 32: case 33: case 34: case 35:
 				*pui8Data = 0xFF & (g_u32_vw_SMIOUTnCounter >> (8 * (ui8Idx - 32)));
@@ -609,10 +546,11 @@ uint8_t fwSt_Statistic_Handler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Da
 			case 40: case 41: case 42: case 43:
 				*pui8Data = 0xFF & (g_ioExpErrCnt >> (8 * (ui8Idx - 40)));
 				break;
+#if CONFIG_APP_THERMAL
 			case 44: case 45: case 46: case 47:
 				*pui8Data = 0xFF & (g_u32ApmlErrCnt >> (8 * (ui8Idx - 44)));
 				break;
-
+#endif
 			default:
 				break;
 		}

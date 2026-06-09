@@ -3,13 +3,20 @@
 * Modifications copyright (c) 2023 Advanced Micro Devices, Inc.
 */
 
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 #include "keyboard_utility.h"
 
 #define START_BREAK_CODE		0xf0U
 
 static bool found_break_code;
 
+/**
+ * @brief Translate keyboard scan code between scan code sets
+ *
+ * @param scan_code The scan code set to use for translation
+ * @param data Pointer to the scan code data to translate
+ * @return 0 on success, -EINVAL if break code found, -ENOTSUP if unsupported scan code set
+ */
 int translate_key(enum scan_code_set scan_code, uint8_t *data)
 {
 	switch (scan_code) {
@@ -34,4 +41,3 @@ int translate_key(enum scan_code_set scan_code, uint8_t *data)
 
 	return 0;
 }
-

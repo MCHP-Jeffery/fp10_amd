@@ -366,33 +366,37 @@
 #define TIPD_4CC_PTCd_DATA_LENGTH                    (64)
 
 /*** 3.1 0x14 - 0x19 IntEventX, IntMaskX, IntClearX Registers ***/
-#define DRV_TPS6699X_INT_EVENT_REGISTER_LENGTH       (11)  /* 0x14, 0x15, 0x16, 0x17 */
-#define DRV_TPS6699X_STATUS_REGISTER_LENGTH          (8)   /* 0x1A */
-#define DRV_TPS6699X_SET_SX_APP_REGISTER_LENGTH      (2)   /* 0x20 */
-#define DRV_TPS6699X_RX_SVID_SOP_REGISTER_LENGTH     (17)  /* 0x21 only read 17 bytes */
-#define DRV_TPS6699x_CONN_M_STS_REGISTER_LENGTH      (1)   /* 0x22 */
-#define DRV_TPS6699X_USB_CONFIG_REGISTER_LENGTH      (4)   /* 0x23 */
-#define DRV_TPS6699x_USB_M_CTRL_REGISTER_LENGTH      (1)   /* 0x25 */
-#define DRV_TPS6699X_POWER_PATH_REGISTER_LENGTH      (5)   /* 0x26 */
-#define DRV_TPS6699X_PORT_CONFIG_REGISTER_LENGTH     (6)   /* 0x28 only read first 6 of 17*/
-#define DRV_TPS6699X_PORT_CONTROL_REGISTER_LENGTH    (6)   /* 0x29 only read first 4 of 6*/
-#define DRV_TPS6699X_BOOT_FLAGS_REGISTER_LENGTH      (4)   /* 0x2D only read first 4 of 52 */
-#define DRV_TPS6699X_DEV_INFO_REGISTER_LENGTH        (40)  /* 0x2F */
-#define DRV_TPS6699X_RX_SRC_CAP_REGISTER_LENGTH      (29)  /* 0x30 only read first 29 of 53 */
-#define DRV_TPS6699X_RX_SNK_CAP_REGISTER_LENGTH      (29)  /* 0x31 only read first 29 of 53 */
-#define DRV_TPS6699X_TX_SRC_CAP_REGISTER_LENGTH      (31)  /* 0x32 only read first 31 of 63 */
-#define DRV_TPS6699X_TX_SNK_CAP_REGISTER_LENGTH      (29)  /* 0x33 only read first 29 of 53 */
-#define DRV_TPS6699X_PD_STATUS_REGISTER_LENGTH       (4)   /* 0x40 */
-#define DRV_TPS6699X_TX_VID_REGISTER_LENGTH          (25)  /* 0x47 only read first 25 of 49 */
-#define DRV_TPS6699X_RX_VID_SOP_REGISTER_LENGTH      (25)  /* 0x48 */
-#define DRV_TPS6699X_RX_VID_SOPP_REGISTER_LENGTH     (25)  /* 0x49 */
-#define DRV_TPS6699X_RX_VDM_REGISTER_LENGTH          (29)  /* 0x4F */
-#define DRV_TPS6699X_INTEL_VID_CF_REGISTER_LENGTH    (5)   /* 0x52 only read first 5 of 8 */
-#define DRV_TPS6699X_DATA_STATUS_REGISTER_LENGTH     (5)   /* 0x5F */
-#define DRV_TPS6699X_SLEEP_CONFIG_REGISTER_LENGTH    (1)   /* 0x70 */
-#define DRV_TPS6699X_GPIO_STATUS_REGISTER_LENGTH     (12)  /* 0x72 */
-#define DRV_TPS6699X_GPIO_P0_REGISTER_LENGTH         (51)  /* 0xA0 */
-#define DRV_TPS6699X_GPIO_P1_REGISTER_LENGTH         (30)  /* 0xA1 */
+#define DRV_TPS6699X_INT_EVENT_REGISTER_LENGTH          (11)  /* 0x14, 0x15, 0x16, 0x17 */
+#define DRV_TPS6699X_STATUS_REGISTER_LENGTH             (8)   /* 0x1A */
+#define DRV_TPS6699X_SET_SX_APP_REGISTER_LENGTH         (2)   /* 0x20 */
+#define DRV_TPS6699X_RX_SVID_SOP_REGISTER_LENGTH        (17)  /* 0x21 only read 17 bytes */
+#define DRV_TPS6699x_CONN_M_STS_REGISTER_LENGTH         (1)   /* 0x22 */
+#define DRV_TPS6699X_USB_CONFIG_REGISTER_LENGTH         (4)   /* 0x23 */
+#define DRV_TPS6699x_USB_STATUS_REGISTER_LENGTH         (9)   /* 0x24 */
+#define DRV_TPS6699x_USB_M_CTRL_REGISTER_LENGTH         (1)   /* 0x25 */
+#define DRV_TPS6699X_POWER_PATH_REGISTER_LENGTH         (5)   /* 0x26 */
+#define DRV_TPS6699X_GL_SYS_CONFIG_REGISTER_LENGTH      (14)  /* 0x27 */
+#define DRV_TPS6699X_PORT_CONFIG_REGISTER_LENGTH        (6)   /* 0x28 only read first 6 of 17*/
+#define DRV_TPS6699X_PORT_CONTROL_REGISTER_LENGTH       (6)   /* 0x29 only read first 4 of 6*/
+#define DRV_TPS6699X_BOOT_FLAGS_REGISTER_LENGTH         (4)   /* 0x2D only read first 4 of 52 */
+#define DRV_TPS6699X_DEV_INFO_REGISTER_LENGTH           (40)  /* 0x2F */
+#define DRV_TPS6699X_RX_SRC_CAP_REGISTER_LENGTH         (29)  /* 0x30 only read first 29 of 53 */
+#define DRV_TPS6699X_RX_SNK_CAP_REGISTER_LENGTH         (29)  /* 0x31 only read first 29 of 53 */
+#define DRV_TPS6699X_TX_SRC_CAP_REGISTER_LENGTH         (31)  /* 0x32 only read first 31 of 63 */
+#define DRV_TPS6699X_TX_SNK_CAP_REGISTER_LENGTH         (29)  /* 0x33 only read first 29 of 53 */
+#define DRV_TPS6699X_PD_STATUS_REGISTER_LENGTH          (4)   /* 0x40 */
+#define DRV_TPS6699X_TX_VID_REGISTER_LENGTH             (25)  /* 0x47 only read first 25 of 49 */
+#define DRV_TPS6699X_RX_VID_SOP_REGISTER_LENGTH         (25)  /* 0x48 */
+#define DRV_TPS6699X_RX_VID_SOPP_REGISTER_LENGTH        (25)  /* 0x49 */
+#define DRV_TPS6699X_RX_VDM_REGISTER_LENGTH             (29)  /* 0x4F */
+#define DRV_TPS6699X_INTEL_VID_CF_REGISTER_LENGTH       (5)   /* 0x52 only read first 5 of 8 */
+#define DRV_TPS6699x_DP_STATUS_REGISTER_LENGTH          (1)   /* 0x58 only read first 1 of 40 */
+#define DRV_TPS6699x_INTEL_VID_STATUS_REGISTER_LENGTH   (11)  /* 0x59 */
+#define DRV_TPS6699X_DATA_STATUS_REGISTER_LENGTH        (5)   /* 0x5F */
+#define DRV_TPS6699X_SLEEP_CONFIG_REGISTER_LENGTH       (1)   /* 0x70 */
+#define DRV_TPS6699X_GPIO_STATUS_REGISTER_LENGTH        (12)  /* 0x72 */
+#define DRV_TPS6699X_GPIO_P0_REGISTER_LENGTH            (51)  /* 0xA0 */
+#define DRV_TPS6699X_GPIO_P1_REGISTER_LENGTH            (30)  /* 0xA1 */
 
 #define DRV_TPS_INT_EVENT              DRV_TPS6699X_INT_EVENT
 
@@ -684,6 +688,31 @@ typedef struct
     };
 } DRV_TPS6699X_USB_CONFIG;
 
+
+/* length->9 address->0x24 */
+typedef struct
+{
+    uint8_t u8Length;
+    union {
+        struct {
+            /* bytes 1 */
+            uint8_t eudoSopSendRecv                         :2;
+            uint8_t usb4ReqPlugMode                         :2;
+            uint8_t usbModeActiveOnPlug                     :1;
+            uint8_t Resv                                    :1;
+            uint8_t usbRentryNeeded                         :1;
+            uint8_t Resv2                                   :1;
+            /* bytes 2~5 */
+            uint32_t usb4EnterUsbRxTx                       :32;
+
+            /* bytes 6~9 */
+            uint32_t Resv3                                  :32;
+
+        } PACK_STRUCT f;
+        uint8_t buf[DRV_TPS6699x_USB_STATUS_REGISTER_LENGTH];
+    };
+} DRV_TPS6699X_USB_STATUS;
+
 /* length->5 address->0x26 */
 typedef struct
 {    
@@ -714,6 +743,75 @@ typedef struct
         uint8_t buf[DRV_TPS6699X_POWER_PATH_REGISTER_LENGTH];
     };
 } DRV_TPS6699X_POWER_PATH;
+
+
+/* length->14 address->0x27 */
+typedef struct
+{
+    uint8_t u8Length;
+    union {
+        struct {
+            /* byte 1 */
+            uint8_t PaVconnConfig                          :1;
+            uint8_t Rsvd1                                  :1;
+            uint8_t PbVconnConfig                          :1;
+            uint8_t Rsvd37                                 :5;
+            /* byte 2 */
+            uint8_t PaPp5vVbusSwConfig                     :3;
+            uint8_t PbPp5vVbusSwConfig                     :3;
+            uint8_t IlimOverShoot                          :2;
+            /* byte 3 */
+            uint8_t PaPpextVbusSwConfig                    :3;
+            uint8_t PbPpextVbusSwConfig                    :3;
+            uint8_t Rsvd2223                               :2;
+            /* bytes 4-5 */
+            uint16_t MultiPortSinkPolicy                   :1;
+            uint16_t Rsvd25                                :1;
+            uint16_t TbtControllerType                     :3;
+            uint16_t EnableOneUFPPolicy                    :1;
+            uint16_t EnableSpm                             :1;
+            uint16_t MultiPortSinkNonOverlapTime           :2;
+            uint16_t EnableI2cMultiControllerMode          :1;
+            uint16_t I2cTimeout                            :3;
+            uint16_t Rsvd372                               :1;
+            uint16_t EmulateSinglePort                     :1;
+            uint16_t MinimumCurrentAdvertisement           :1;
+            /* byte 6 */
+            uint8_t Rsvd4042                               :3;
+            uint8_t UsbDefaultCurrent                      :2;
+            uint8_t Rsvd4546                               :2;
+            uint8_t EnableAmEntryExitOnLpModeExitEntry     :1;
+            /* byte 7 */
+            uint8_t Rsvd4853                               :6;
+            uint8_t CrossbarPollingMode                    :1;
+            uint8_t CrossbarConfigType1Extended            :1;
+            /* byte 8 */
+            uint8_t ExternalDcdcStatusPollingInterval      :8;
+            /* byte 9 */
+            uint8_t Port1I2c2TargetAddress                 :8;
+            /* byte 10 */
+            uint8_t Port2I2c2TargetAddress                 :8;
+            /* byte 11 */
+            uint8_t VsysPreventsHighPower                  :1;
+            uint8_t WaitForVin3v3                          :1;
+            uint8_t WaitForMinimumPower                    :1;
+            uint8_t Rsvd8386                               :4;
+            uint8_t EnableDesktopSpm                       :1;
+            /* byte 12 */
+            uint8_t Rsvd8895                               :8;
+            /* byte 13-14 */
+            uint16_t Rsvd96102                             :7;
+            uint16_t SourcePolicyMode                      :2;
+            uint16_t EnableHbretimerStartup                :1;
+            uint16_t S4orS5RetimerPowerSaving              :2;
+            uint16_t AllowI2c4Access                       :1;
+            uint16_t Rsvd109111                            :3;
+
+        } PACK_STRUCT f;
+        uint8_t buf[DRV_TPS6699X_GL_SYS_CONFIG_REGISTER_LENGTH];
+    };
+} DRV_TPS6699X_GL_SYS_CONFIG;
+
 
 /* length->6 address->0x28 */
 typedef struct
@@ -1085,6 +1183,7 @@ typedef struct
             uint8_t thunderBoltModeEnabled                  :1;
             uint8_t Resv27                                  :6;
             /* bytes 2 */
+            uint8_t Resv11                                  :1;
             uint8_t TbtEMarkerOverride                      :1;
             uint8_t AnMinPowerRequired                      :1;
             uint8_t Resv12                                  :1;
@@ -1107,6 +1206,51 @@ typedef struct
         uint8_t buf[DRV_TPS6699X_INTEL_VID_CF_REGISTER_LENGTH];
     };
 } DRV_TPS6699X_INTEL_VID_CONFIG;
+
+#define DRV_TPS_DP_STATUS DRV_TPS6699X_DP_STATUS
+/* length->1 address->0x58 */
+typedef struct
+{
+    uint8_t u8Length;
+    union {
+        struct {
+            /* bytes 1 */
+            uint8_t dpSidDetected                           :1;
+            uint8_t dpModeActive                            :1;
+            uint8_t Resv                                    :6;
+        } PACK_STRUCT f;
+        uint8_t buf[DRV_TPS6699x_DP_STATUS_REGISTER_LENGTH];
+    };
+} DRV_TPS6699X_DP_STATUS;
+
+#define DRV_TPS_INTEL_VID_STATUS DRV_TPS6699X_INTEL_VID_STATUS
+/* length->11 address->0x59 */
+typedef struct
+{
+    uint8_t u8Length;
+    union {
+        struct {
+            /* bytes 1 */
+            uint8_t intelVidDetected                        :1;
+            uint8_t tbtModeActive                           :1;
+						uint8_t forcedTbtMode                           :1;
+            uint8_t Resv                                    :5;
+
+            /* bytes 2~5 */
+            uint32_t tbtAttData                             :32;
+
+            /* bytes 6~7 */
+            uint16_t tbtEnterModeData                       :16;
+
+            /* bytes 8~9 */
+            uint32_t tbtModeDataRxOnSop                      :16;
+
+            /* bytes 10~11 */
+            uint32_t tbtModeDataRxOnSopPrime                 :16;
+        } PACK_STRUCT f;
+        uint8_t buf[DRV_TPS6699x_INTEL_VID_STATUS_REGISTER_LENGTH];
+    };
+} DRV_TPS6699X_INTEL_VID_STATUS;
 
 /* length->5 address->0x5F */
 typedef struct
@@ -1440,6 +1584,8 @@ typedef struct
 #define amd_crb_drivers_tps_readSnkPdo                    amd_crb_drivers_tps6699x_readSnkPdo
 /* check if enter USB4 */
 #define amd_crb_drivers_tps_isUsb4Enter                   amd_crb_drivers_tps6699x_isUsb4Enter
+/* check if enter DP alt mode */
+#define amd_crb_drivers_tps_isDpEnter                     amd_crb_drivers_tps6699x_isDpEnter
 /* check if enter TBT */
 #define amd_crb_drivers_tps_isTbtEnter                    amd_crb_drivers_tps6699x_isTbtEnter
 /* update specific Tx VID for USB4 enable/disable */
@@ -1478,6 +1624,14 @@ typedef struct
 #define amd_crb_drivers_tps_gpio0Output                   amd_crb_drivers_tps6699x_gpio0Output
 /* change GPIO for 6699x GPIO1 */
 #define amd_crb_drivers_tps_gpio1Output                   amd_crb_drivers_tps6699x_gpio1Output
+/* get device info for full image version */
+#define amd_crb_drivers_tps_deviceInfo                    amd_crb_drivers_tps6699x_deviceInfo
+/* enable or disable the auto sink policy */
+#define amd_crb_drivers_tps_autoSink                      amd_crb_drivers_tps6699x_autoSink
+/* lock the sink path */
+#define amd_crb_drivers_tps_lockSinkPath                  amd_crb_drivers_tps6699x_lockSinkPath
+/* force retimer power on and  reset for FW update */
+#define amd_crb_drivers_portCtrlRetimerUpdate             amd_crb_drivers_tps6699x_portCtrlRetimerUpdate
 #if CONFIG_EC_UCSI_ENABLE
 /* Send 4CC command */
 #define amd_crb_drivers_tps_cmdx                          amd_crb_drivers_tps6699x_cmdx
@@ -1537,6 +1691,8 @@ uint32_t amd_crb_drivers_tps6699x_readSnkRdo(uint8_t port);
 uint32_t amd_crb_drivers_tps6699x_readSnkPdo(uint8_t port);
 /* check if enter USB4 */
 bool amd_crb_drivers_tps6699x_isUsb4Enter(uint8_t port);
+/* check if enter DP ALT MODE */
+bool amd_crb_drivers_tps6699x_isDpEnter(uint8_t port);
 /* check if enter TBT */
 bool amd_crb_drivers_tps6699x_isTbtEnter(uint8_t port);
 /* update specific Tx VID for USB4 enable/disable */
@@ -1575,7 +1731,14 @@ void amd_crb_drivers_tps6699x_portCtrl(uint8_t port, DRV_TPS6699X_PORT_CONTROL s
 int amd_crb_drivers_tps6699x_gpio0Output(uint8_t port, uint16_t pinMask, uint16_t output);
 /* change GPIO for 6699x GPIO1 */
 int amd_crb_drivers_tps6699x_gpio1Output(uint8_t port, uint16_t pinMask, uint16_t output);
-
+/* get PD device information */
+uint32_t amd_crb_drivers_tps6699x_deviceInfo(uint8_t port);
+/* enable or disable the auto sink policy */
+void amd_crb_drivers_tps6699x_autoSink(uint8_t chipID, bool enable);
+/* lock the sink path */
+void amd_crb_drivers_tps6699x_lockSinkPath(uint8_t port, bool enable);
+/* force retimer power on and  reset for FW update */
+void amd_crb_drivers_tps6699x_portCtrlRetimerUpdate(uint8_t port, bool enable);
 #if CONFIG_EC_UCSI_ENABLE
 /* Send 4CC command */
 uint32_t amd_crb_drivers_tps6699x_cmdx(uint32_t timeout, uint8_t port, uint8_t * pDataIn, uint8_t dataInLen, uint8_t * p4CC);

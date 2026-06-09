@@ -4,14 +4,27 @@
  */
 
 #include <errno.h>
-#include <logging/log.h>
-#include <drivers/spi.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/drivers/spi.h>
+#include <zephyr/drivers/flash.h>
+#include <zephyr/drivers/flash/npcx_flash_api_ex.h>
 #include "amd_crb_drivers_spiFlash.h"
 #include "board_config.h"
 #include "system.h"
-#ifdef CONFIG_PINCTRL
+#if CONFIG_PINCTRL
 #include "gpio_ec.h"
-#include <drivers/pinctrl.h>
+#include <zephyr/drivers/pinctrl.h>
+#endif
+#include <zephyr/sys/byteorder.h>
+#include <string.h>
+#include "espi_hub.h"
+
+#define SECTOR_SIZE 4096  // SPI Flash sector size (4KB)
+
+// Static buffer for sector operations (4-byte aligned for flash requirements).
+// Only used by the NPCX flash path; avoid -Werror=unused-variable on other SoCs.
+#if CONFIG_SOC_SERIES_NPCX4
+static uint8_t sector_buffer[SECTOR_SIZE] __aligned(4);
 #endif
 
 LOG_MODULE_REGISTER(spiFlash, CONFIG_SPI_FLASH_LOG_LEVEL);
@@ -20,12 +33,36 @@ LOG_MODULE_REGISTER(spiFlash, CONFIG_SPI_FLASH_LOG_LEVEL);
 #define SPI_FLASH_MHZ_TO_HZ(x)               ((x) * 1000000U)
 #define SPI_FLASH_MAX_RESPONSE               10U
 
+#if CONFIG_SOC_SERIES_NPCX4
+#define NPCX_SCFG_REG_ADDR DT_REG_ADDR_BY_NAME(DT_NODELABEL(scfg), scfg)
+/* flash device */
+static const struct device *extflash_dev;
+static const struct device *intflash_dev;
+
+
+#else
+static struct spi_config spi_cfg_quad;
+#endif
 /* spi device */
 static const struct device *spi_dev;
 static struct spi_config spi_cfg_single;
-static struct spi_config spi_cfg_quad;
 
-#ifdef CONFIG_PINCTRL
+
+#if CONFIG_PINCTRL
+enum jesd216_dw15_qer_type {
+	/* No QE status required for 1-1-4 or 1-4-4 mode */
+	JESD216_DW15_QER_NONE = 0,
+	JESD216_DW15_QER_S2B1v1 = 1,
+	/* Bit 6 of SR byte must be set to enable 1-1-4 or 1-4-4 mode.
+	 * SR is one byte.
+	 */
+	JESD216_DW15_QER_S1B6 = 2,
+	JESD216_DW15_QER_S2B7 = 3,
+	JESD216_DW15_QER_S2B1v4 = 4,
+	JESD216_DW15_QER_S2B1v5 = 5,
+	JESD216_DW15_QER_S2B1v6 = 6,
+};
+
 /* Device constant configuration parameters */
 struct spi_qmspi_config {
 	struct qmspi_regs *regs;
@@ -46,6 +83,38 @@ struct spi_qmspi_config {
 	const struct pinctrl_dev_config *pcfg;
 	void (*irq_config_func)(void);
 };
+
+/* QSPI bus configuration for a SPI device */
+struct npcx_qspi_cfg {
+	/* Type of Quad Enable bit in status register */
+	enum jesd216_dw15_qer_type qer_type;
+	/* Pinctrl for QSPI bus */
+	const struct pinctrl_dev_config *pcfg;
+	/* Enter four bytes address mode value */
+	uint8_t enter_4ba;
+	/* SPI read access type of Direct Read Access mode */
+	uint8_t rd_mode;
+	/* Configurations for the Quad-SPI peripherals */
+	int flags;
+};
+
+/* Device config */
+struct flash_npcx_nor_config {
+	/* QSPI bus device for mutex control and bus configuration */
+	const struct device *qspi_bus;
+	/* Mapped address for flash read via direct access */
+	uintptr_t mapped_addr;
+	/* Size of nor device in bytes, from size property */
+	uint32_t flash_size;
+	/* Maximum chip erase time-out in ms */
+	uint32_t max_timeout;
+	/* SPI Nor device configuration on QSPI bus */
+	struct npcx_qspi_cfg qspi_cfg;
+#if defined(CONFIG_FLASH_PAGE_LAYOUT)
+	struct flash_pages_layout layout;
+#endif
+};
+
 #endif
 
 /**
@@ -180,13 +249,10 @@ static struct amd_crb_drivers_spi_transaction amd_crb_drivers_qspi_read[] = {
 };
 
 /**
- * amd_crb_drivers_spi_transaction
+ * @brief Returns SPI command structure from command table
  *
  * @param [in]   command:   SPI command idx
- * @return 0 spi command code
- *
- * @note
- *  return the command code from table
+ * @return spi command structure
  */
 static struct amd_crb_drivers_spi_transaction spi_cmd(enum amd_crb_drivers_command_index command)
 {
@@ -194,12 +260,9 @@ static struct amd_crb_drivers_spi_transaction spi_cmd(enum amd_crb_drivers_comma
 }
 
 /**
- * amd_crb_drivers_sFlashReady
+ * @brief Check if SPI flash device is ready
  *
- * @return 0 if spi flash is ready
- *
- * @note
- *  check if spi flash is ready
+ * @return true if spi flash is ready, false otherwise
  */
 bool amd_crb_drivers_sFlashReady(void)
 {
@@ -210,59 +273,112 @@ bool amd_crb_drivers_sFlashReady(void)
 }
 
 /**
- * amd_crb_drivers_sFlashInit
- * @return 0 if spi flash is ready
+ * @brief Initialize SPI flash device
  *
- * @note
- *  spi flash init
+ * @return 0 if successful, negative error code otherwise
  */
 int amd_crb_drivers_sFlashInit(void)
 {
-	spi_dev = device_get_binding(SPI_0);
-	if (!spi_dev) {
-		LOG_ERR("Failed to bind %s", SPI_0);
+#if CONFIG_SOC_SERIES_NPCX4
+	extflash_dev =  DEVICE_DT_GET(EXT_FLASH);
+	if (!device_is_ready(extflash_dev)) {
+		LOG_ERR("FLASH device not ready");
+		return -ENODEV;
+	};
+#if 0
+	//flash information dump
+	unsigned char buf[20];
+	int ret =0;
+	*(unsigned char*)(NPCX_SCFG_REG_ADDR) &= ~(BIT(6));
+	ret = flash_ex_op(extflash_dev,FLASH_NPCX_EX_OP_SPI_UID,0,buf);
+	printk("flash0 unique id =%x %x %x %x %x %x %x %x %x %x %x %x %x %x %x\n",buf[0],buf[1],buf[2],buf[3],buf[4],buf[5],buf[6],buf[7],buf[8],buf[9],buf[10],buf[11],buf[12],buf[13],buf[14]);
+
+	if (ret) {
+		return ret;
+	}
+	ret = flash_read_jedec_id(extflash_dev,buf);
+	printk("flash0 id =%x %x %x\n",buf[0],buf[1],buf[2]);
+
+ 	buf[0] =0;
+	buf[1] =0;
+	buf[2] =0;
+
+	ret = flash_read(extflash_dev,0x00,buf,3);
+
+	printk("flash0 data[0x00-0x02] =%x %x %x\n",buf[0],buf[1],buf[2]);
+	static const struct device *extflash_dev1;
+	extflash_dev1 =  DEVICE_DT_GET( DT_NODELABEL(ext_flash1));
+	if (!device_is_ready(extflash_dev1)) {
+		LOG_ERR("FLASH device not ready");
+		return -ENODEV;
+	};
+ 	buf[0] =0;
+	buf[1] =0;
+	buf[2] =0;
+
+	ret = flash_ex_op(extflash_dev1,FLASH_NPCX_EX_OP_SPI_UID,0,buf);
+	printk("flash1 unique id =%x %x %x %x %x %x %x %x %x %x %x %x %x %x %x\n",buf[0],buf[1],buf[2],buf[3],buf[4],buf[5],buf[6],buf[7],buf[8],buf[9],buf[10],buf[11],buf[12],buf[13],buf[14]);
+
+	if (ret) {
+		return ret;
+	}
+	ret = flash_read_jedec_id(extflash_dev1,buf);
+	printk("flash1 id =%x %x %x\n",buf[0],buf[1],buf[2]);
+	buf[0] =0;
+	buf[1] =0;
+	buf[2] =0;
+
+	ret = flash_read(extflash_dev1,0x00,buf,3);
+	*(unsigned char*)(NPCX_SCFG_REG_ADDR) |= (BIT(6));
+	printk("flash1 data[0x00-0x02] =%x %x %x\n",buf[0],buf[1],buf[2]);
+#endif
+#else
+	spi_dev =  DEVICE_DT_GET(SPI_0);
+	if (!device_is_ready(spi_dev)) {
+		LOG_ERR("SPI device not ready");
 		return -ENODEV;
 	};
 
 	/* configure spi single mode */
 	spi_cfg_single.frequency = SPI_FLASH_MHZ_TO_HZ(8);
-	spi_cfg_single.operation = SPI_OP_MODE_MASTER | SPI_TRANSFER_MSB
-			    | SPI_WORD_SET(8) | SPI_MODE_CPHA | SPI_MODE_CPOL | SPI_LINES_SINGLE;
+	spi_cfg_single.operation = (uint16_t) (SPI_OP_MODE_MASTER | SPI_TRANSFER_MSB
+			    | SPI_WORD_SET(8) | SPI_MODE_CPHA | SPI_MODE_CPOL | SPI_LINES_SINGLE);
 	spi_cfg_single.slave = 0;
 	spi_cfg_single.cs = NULL;
 
 	/* configure spi quad mode */
 	spi_cfg_quad.frequency = SPI_FLASH_MHZ_TO_HZ(8);
-	spi_cfg_quad.operation = SPI_OP_MODE_MASTER | SPI_TRANSFER_MSB
-				| SPI_WORD_SET(8) | SPI_MODE_CPHA | SPI_MODE_CPOL | SPI_LINES_QUAD;
+	spi_cfg_quad.operation = (uint16_t) (SPI_OP_MODE_MASTER | SPI_TRANSFER_MSB
+				| SPI_WORD_SET(8) | SPI_MODE_CPHA | SPI_MODE_CPOL | SPI_LINES_QUAD);
 	spi_cfg_quad.slave = 0;
 	spi_cfg_quad.cs = NULL;
 
-	#ifdef CONFIG_PINCTRL
+#if CONFIG_PINCTRL
 	/* Workaround the SPI CLK would cause system cannot bootup */
-	gpio_force_configure_pin(SHD_CS, GPIO_INPUT);
-	gpio_force_configure_pin(SHD_CLK, GPIO_INPUT);
-	gpio_force_configure_pin(SHD_IO0, GPIO_INPUT);
-	gpio_force_configure_pin(SHD_IO1, GPIO_INPUT);
-	gpio_force_configure_pin(SHD_IO2, GPIO_INPUT);
-	gpio_force_configure_pin(SHD_IO3, GPIO_INPUT);
+	gpio_force_configure_pin(SPI_EC_ROM_CS0_N, GPIO_INPUT);
+	gpio_force_configure_pin(SPI_EC_ROM_CLK, GPIO_INPUT);
+	gpio_force_configure_pin(SPI_EC_ROM_D0, GPIO_INPUT);
+	gpio_force_configure_pin(SPI_EC_ROM_D1, GPIO_INPUT);
+#ifdef SPI_EC_ROM_D2
+		gpio_force_configure_pin(SPI_EC_ROM_D2, GPIO_INPUT);
+#endif
+#ifdef SPI_EC_ROM_D3
+		gpio_force_configure_pin(SPI_EC_ROM_D3, GPIO_INPUT);
+#endif
 	#endif
-
+#endif
 	return 0;
 }
 
 
 /**
- * amd_crb_drivers_sFlashSendCmd
+ * @brief Send SPI flash command and get response
  *
  * @param [in]   slave_index:   spi flash number
- * @param [in]   cmd:           comand code
+ * @param [in]   cmd:           command code
  * @param [in]   resp:          resp buffer pointer
  * @param [in]   mode:          spi mode
- * @return 0 successful
- *
- * @note
- *  send spi flash command code and get response
+ * @return 0 successful, negative error code on failure
  */
 int amd_crb_drivers_sFlashSendCmd(uint8_t slave_index, struct amd_crb_drivers_spi_transaction cmd, uint8_t *resp, uint32_t mode)
 {
@@ -280,17 +396,17 @@ int amd_crb_drivers_sFlashSendCmd(uint8_t slave_index, struct amd_crb_drivers_sp
 		.count = 1,
 	};
 
-	#ifdef CONFIG_PINCTRL
+#if CONFIG_PINCTRL
 	const struct spi_qmspi_config *cfg = spi_dev->config;
-	#endif
+#endif
 
-	#ifdef CONFIG_PINCTRL
+#if CONFIG_PINCTRL
 	/**
 	 * Workaround the SPI CLK would cause system cannot bootup
 	 * Set SPI bus to native function before spi_transceive
 	 */
 	pinctrl_apply_state(cfg->pcfg, PINCTRL_STATE_DEFAULT);
-	#endif
+#endif
 
 	tx[0].buf = cmd.buf;
 	tx[0].len = cmd.tx_len;
@@ -323,33 +439,87 @@ int amd_crb_drivers_sFlashSendCmd(uint8_t slave_index, struct amd_crb_drivers_sp
 		return ret;
 	}
 
-	#ifdef CONFIG_PINCTRL
+#if CONFIG_PINCTRL
 	/* Workaround the SPI CLK would cause system cannot bootup */
-	gpio_force_configure_pin(SHD_CS, GPIO_INPUT);
-	gpio_force_configure_pin(SHD_CLK, GPIO_INPUT);
-	gpio_force_configure_pin(SHD_IO0, GPIO_INPUT);
-	gpio_force_configure_pin(SHD_IO1, GPIO_INPUT);
-	gpio_force_configure_pin(SHD_IO2, GPIO_INPUT);
-	gpio_force_configure_pin(SHD_IO3, GPIO_INPUT);
+	gpio_force_configure_pin(SPI_EC_ROM_CS0_N, GPIO_INPUT);
+	gpio_force_configure_pin(SPI_EC_ROM_CLK, GPIO_INPUT);
+	gpio_force_configure_pin(SPI_EC_ROM_D0, GPIO_INPUT);
+	gpio_force_configure_pin(SPI_EC_ROM_D1, GPIO_INPUT);
+#ifdef SPI_EC_ROM_D2
+	gpio_force_configure_pin(SPI_EC_ROM_D2, GPIO_INPUT);
+#endif
+#ifdef SPI_EC_ROM_D3
+	gpio_force_configure_pin(SPI_EC_ROM_D3, GPIO_INPUT);
+#endif
 	#endif
 	return 0;
 }
 
 /**
- * amd_crb_drivers_sFlashRead
+ * @brief Reset SPI flash device
+ *
+ * @return 0 successful
+ */
+int amd_crb_drivers_spi_reset(void)
+{
+#if CONFIG_SOC_SERIES_NPCX4
+	int ret;
+
+	extflash_dev =	DEVICE_DT_GET(EXT_FLASH);
+#if CONFIG_PINCTRL
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char *)(NPCX_SCFG_REG_ADDR) &= ~(BIT(6));
+	}
+#endif
+	ret = flash_ex_op(extflash_dev,FLASH_NPCX_EX_OP_SPI_RESET,0,0);
+#if CONFIG_PINCTRL
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char *)(NPCX_SCFG_REG_ADDR) |= (BIT(6));
+	}
+#endif
+#endif /* CONFIG_SOC_SERIES_NPCX4 */
+	return 0;
+}
+
+
+/**
+ * @brief Read data from SPI flash
  *
  * @param [in]   slave_index:   spi flash number
  * @param [in]   offset:        flash offset to read
  * @param [in]   size:          data length
  * @param [in]   resp:          response buffer pointer
- * @return 0 successful
- *
- * @note
- *  single read spi flash
+ * @return 0 successful, negative error code on failure
  */
 int amd_crb_drivers_sFlashRead(uint8_t slave_index, uint32_t offset, uint32_t size, uint8_t *resp)
 {
 	int ret;
+#if CONFIG_SOC_SERIES_NPCX4
+		extflash_dev =	DEVICE_DT_GET(EXT_FLASH);
+#if CONFIG_PINCTRL
+	//const struct flash_npcx_nor_config *cfg = extflash_dev->config;
+#endif
+
+#if CONFIG_PINCTRL
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char *)(NPCX_SCFG_REG_ADDR) &= ~(BIT(6));
+	}
+#endif
+	
+	ret = flash_read(extflash_dev,offset,resp,size);
+	if (ret != 0) {
+		LOG_ERR("SPI read error: %d,offset=%x size=%d", ret,offset,size);
+		return ret;
+	}
+	
+#if CONFIG_PINCTRL
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char *)(NPCX_SCFG_REG_ADDR) |= (BIT(6));
+	}
+#endif
+
+	
+#else	
 	struct amd_crb_drivers_spi_transaction spi_command;
 
 	enum amd_crb_drivers_command_index cmds[] = { SPIF_RD_DATA_INDEX };
@@ -371,18 +541,109 @@ int amd_crb_drivers_sFlashRead(uint8_t slave_index, uint32_t offset, uint32_t si
 		}
 
 	}
+#endif
 	return 0;
 }
 
 /**
- * amd_crb_drivers_sFlashQspiReadStatus
+ * @brief Read data from internal SPI flash
+ *
+ * @param [in]   offset:        flash offset to read
+ * @param [in]   size:          data length
+ * @param [in]   resp:          response buffer pointer
+ * @return 0 successful, negative error code on failure
+ */
+int amd_crb_drivers_sFlash_int_read(uint32_t offset, uint32_t size, uint8_t *resp)
+{
+#if CONFIG_SOC_SERIES_NPCX4
+	int ret;
+	intflash_dev =	DEVICE_DT_GET(INT_FLASH);
+	ret = flash_read(intflash_dev,offset,resp,size);
+	if (ret != 0) {
+		LOG_ERR("SPI read error: %d,offset=%x size=%d", ret,offset,size);
+		return ret;
+	}
+#endif
+	return 0;
+}
+
+/**
+ * @brief Write data to internal SPI flash
+ *
+ * @param [in]   offset:        flash offset to write
+ * @param [in]   size:          data length
+ * @param [in]   resp:          source data buffer pointer
+ * @return 0 successful, negative error code on failure
+ */
+int amd_crb_drivers_sFlash_int_write(uint32_t offset, uint32_t size, uint8_t *resp)
+{
+#if CONFIG_SOC_SERIES_NPCX4
+	int ret;
+	intflash_dev =	DEVICE_DT_GET(INT_FLASH);
+	ret = flash_write(intflash_dev,offset,resp,size);
+	if (ret != 0) {
+		LOG_ERR("SPI read error: %d,offset=%x size=%d", ret,offset,size);
+		return ret;
+	}
+#endif
+	return 0;
+}
+
+/**
+ * @brief Erase internal SPI flash sector
+ *
+ * @param [in]   offset:        flash offset to erase
+ * @param [in]   size:          erase size
+ * @return 0 successful, negative error code on failure
+ */
+int amd_crb_drivers_sFlash_int_erase(uint32_t offset, uint32_t size)
+{
+#if CONFIG_SOC_SERIES_NPCX4
+	int ret;
+	intflash_dev =	DEVICE_DT_GET(INT_FLASH);
+	ret = flash_erase(intflash_dev,offset,size);
+	if (ret != 0) {
+		LOG_ERR("SPI read error: %d,offset=%x size=%d", ret,offset,size);
+		return ret;
+	}
+#endif
+	return 0;
+}
+
+/**
+ * @brief Read unique ID from internal SPI flash
+ *
+ * @param [in]   size:          data length
+ * @param [in]   resp:          response buffer pointer
+ * @return 0 successful, negative error code on failure
+ */
+int amd_crb_drivers_sFlash_int_sUniqId(uint32_t size, uint8_t *resp)
+{
+	uint8_t tmp[16] = {0};
+
+#if CONFIG_SOC_SERIES_NPCX4
+	int ret;
+	intflash_dev =	DEVICE_DT_GET(INT_FLASH);
+	memset(resp, 0x0, size);
+	ret = flash_ex_op(intflash_dev, FLASH_NPCX_EX_OP_SPI_UID, 0, tmp);
+	if (ret) {
+		return ret;
+	}
+#endif
+
+	/* FIXME: NPCX driver issue!!!                      */
+	/* Dummy Bytes 4 + UNIQUE ID Bytes 8 + RSVD Bytes 4 */
+	/* Pls follow W25Q80 4BH spec                       */
+	memcpy(resp, &tmp[4], 8);
+	return 0;
+}
+
+/**
+ * @brief Read SPI flash status register
  *
  * @param [in]   slave_index:   spi flash number
  * @param [in]   resp:          resp buffer pointer
- * @return 0 successful
- *
- * @note
- *  read spi flash status
+ * @return 0 successful, negative error code on failure
  */
 int amd_crb_drivers_sFlashQspiReadStatus(uint8_t slave_index, uint8_t *resp)
 {
@@ -406,13 +667,10 @@ int amd_crb_drivers_sFlashQspiReadStatus(uint8_t slave_index, uint8_t *resp)
 }
 
 /**
- * amd_crb_drivers_sFlashQspiRestDev
+ * @brief Send reset command to SPI flash device
  *
  * @param [in]   slave_index:   spi flash number
- * @return 0 successful
- *
- * @note
- *  send command to reset spi flash device
+ * @return 0 successful, negative error code on failure
  */
 int amd_crb_drivers_sFlashQspiRestDev(uint8_t slave_index)
 {
@@ -435,18 +693,27 @@ int amd_crb_drivers_sFlashQspiRestDev(uint8_t slave_index)
 }
 
 /**
- * amd_crb_drivers_sFlashJedecId
+ * @brief Read SPI flash JEDEC ID
  *
  * @param [in]   slave_index:   spi flash number
  * @param [in]   resp:          resp buffer pointer
- * @return 0 successful
- *
- * @note
- *  read spi flash jedec id
+ * @return 0 successful, negative error code on failure
  */
 int amd_crb_drivers_sFlashJedecId(uint8_t slave_index, uint8_t *resp)
 {
 	int ret;
+#if CONFIG_SOC_SERIES_NPCX4
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char *)(NPCX_SCFG_REG_ADDR) &= ~(BIT(6));
+	}
+	ret = flash_read_jedec_id(extflash_dev,resp);
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char*)(NPCX_SCFG_REG_ADDR) |= (BIT(6));
+	}
+	if (ret) {
+		return ret;
+	}
+#else
 	struct amd_crb_drivers_spi_transaction spi_command;
 
 	enum amd_crb_drivers_command_index cmds[] = { SPIF_RD_JEDEC_ID_INDEX };
@@ -461,25 +728,35 @@ int amd_crb_drivers_sFlashJedecId(uint8_t slave_index, uint8_t *resp)
 		}
 
 	}
-
+#endif
 	return 0;
 }
+
+
 /**
- * amd_crb_drivers_flashSfdpTableRead
+ * @brief Read SFDP table from SPI flash
  *
  * @param [in]   slave_index:   spi flash number
  * @param [in]   offset:        flash offset to read
  * @param [in]   size:          data length
  * @param [in]   resp:          response buffer pointer
- * @return 0 successful
- *
- * @note
- *  single read spi flash
+ * @return 0 successful, negative error code on failure
  */
-
 int amd_crb_drivers_flashSfdpTableRead(uint8_t slave_index, uint32_t offset, uint32_t size, uint8_t *resp)
 {
  int ret;
+#if CONFIG_SOC_SERIES_NPCX4
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char *)(NPCX_SCFG_REG_ADDR) &= ~(BIT(6));
+	}
+	ret = flash_sfdp_read(extflash_dev,offset,resp,size);
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char *)(NPCX_SCFG_REG_ADDR) |= (BIT(6));
+	}
+	if (ret) {
+		return ret;
+	}
+#else
 	struct amd_crb_drivers_spi_transaction spi_command;
 
 	enum amd_crb_drivers_command_index cmds[] = { SPIF_READ_SDF_INDEX };
@@ -501,24 +778,34 @@ int amd_crb_drivers_flashSfdpTableRead(uint8_t slave_index, uint32_t offset, uin
 		}
 
 	}
+#endif
 	return 0;
 }
 
 /**
- * amd_crb_drivers_sUniqId
+ * @brief Read unique ID from SPI flash
  *
  * @param [in]   slave_index:   spi flash number
  * @param [in]   offset:        flash offset to read
  * @param [in]   size:          data length
  * @param [in]   resp:          response buffer pointer
- * @return 0 successful
- *
- * @note
- *  single read spi flash
+ * @return 0 successful, negative error code on failure
  */
 int amd_crb_drivers_sUniqId(uint8_t slave_index, uint32_t offset, uint32_t size, uint8_t *resp)
 {
 	int ret;
+#if CONFIG_SOC_SERIES_NPCX4
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char *)(NPCX_SCFG_REG_ADDR) &= ~(BIT(6));
+	}
+	ret = flash_ex_op(extflash_dev,FLASH_NPCX_EX_OP_SPI_UID,0,resp);
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char *)(NPCX_SCFG_REG_ADDR) |= (BIT(6));
+	}
+	if (ret) {
+		return ret;
+	}
+#else
 	struct amd_crb_drivers_spi_transaction spi_command;
 
 	enum amd_crb_drivers_command_index cmds[] = { SPIF_READ_UNIQUE_ID };
@@ -540,20 +827,56 @@ int amd_crb_drivers_sUniqId(uint8_t slave_index, uint32_t offset, uint32_t size,
 		}
 
 	}
+#endif
 	return 0;
 }
 
 /**
- * amd_crb_drivers_GetContinueMode
+ * @brief Get SPI ROM configuration
+ *
+ * @param [in]   resp:          response buffer pointer
+ * @return 0 successful
+ *
+ * @note
+ *  REQUEST_SPI_ROM_CONFIGURATION 19B Manufacture
+ *  ID  resp[0]= 8b
+ *  Memory Type resp[1] = 8b
+ *  Capacity resp[2] = 8b
+ *  Signature &resp[3] = 128b
+ */
+int amd_crb_drivers_spi_rom_config(uint8_t *resp)
+{
+#if CONFIG_SOC_SERIES_NPCX4
+	int ret;
+	extflash_dev =	DEVICE_DT_GET(EXT_FLASH);
+#if CONFIG_PINCTRL
+	/**
+	 * Workaround the SPI CLK would cause system cannot bootup
+	 * Set SPI bus to native function before spi_transceive
+	 */
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char *)(NPCX_SCFG_REG_ADDR) &= ~(BIT(6));
+	}
+#endif
+	ret = flash_read_jedec_id(extflash_dev,resp);
+	ret = flash_ex_op(extflash_dev,FLASH_NPCX_EX_OP_SPI_UID,0,resp+3);
+#if CONFIG_PINCTRL
+	if (espihub_get_saf_boot_mode() == false) {
+		*(unsigned char *)(NPCX_SCFG_REG_ADDR) |= (BIT(6));
+	}
+#endif
+#endif /* CONFIG_SOC_SERIES_NPCX4 */
+	return 0;
+}
+
+/**
+ * @brief Get continuous mode status from SPI flash
  *
  * @param [in]   slave_index:   spi flash number
  * @param [in]   offset:        flash offset to read
  * @param [in]   size:          data length
  * @param [in]   resp:          response buffer pointer
- * @return 0 successful
- *
- * @note
- *  single read spi flash
+ * @return 0 successful, negative error code on failure
  */
 int amd_crb_drivers_GetContinueMode(uint8_t slave_index, uint32_t offset, uint32_t size, uint8_t *resp)
 {
@@ -579,16 +902,13 @@ int amd_crb_drivers_GetContinueMode(uint8_t slave_index, uint32_t offset, uint32
 }
 
 /**
- * amd_crb_drivers_GetStatus2
+ * @brief Get status register 2 from SPI flash
  *
  * @param [in]   slave_index:   spi flash number
  * @param [in]   offset:        flash offset to read
  * @param [in]   size:          data length
  * @param [in]   resp:          response buffer pointer
- * @return 0 successful
- *
- * @note
- *  single read spi flash
+ * @return 0 successful, negative error code on failure
  */
 int amd_crb_drivers_GetStatus2(uint8_t slave_index, uint32_t offset, uint32_t size, uint8_t *resp)
 {
@@ -614,23 +934,18 @@ int amd_crb_drivers_GetStatus2(uint8_t slave_index, uint32_t offset, uint32_t si
 }
 
 /**
- * amd_crb_drivers_Set ContinueMode
+ * @brief Set continuous mode on SPI flash
  *
  * @param [in]   slave_index:   spi flash number
  * @param [in]   offset:        flash offset to read
  * @param [in]   size:          data length
  * @param [in]   resp:          response buffer pointer
- * @return 0 successful
- *
- * @note
- *  single read spi flash
+ * @return 0 successful, negative error code on failure
  */
 int amd_crb_drivers_SetContinueMode(uint8_t slave_index, uint32_t offset, uint32_t size, uint8_t *resp)
 {
 	int ret;
 	struct amd_crb_drivers_spi_transaction spi_command;
-
-	
 
 	enum amd_crb_drivers_command_index cmds1[] = { SPIF_WRITE_ENABLE_INDEX, };
 	
@@ -662,16 +977,13 @@ int amd_crb_drivers_SetContinueMode(uint8_t slave_index, uint32_t offset, uint32
 }
 
 /**
- * amd_crb_drivers_SetQuaMode
+ * @brief Set quad mode on SPI flash
  *
  * @param [in]   slave_index:   spi flash number
  * @param [in]   offset:        flash offset to read
  * @param [in]   size:          data length
  * @param [in]   resp:          response buffer pointer
- * @return 0 successful
- *
- * @note
- *  single read spi flash
+ * @return 0 successful, negative error code on failure
  */
 int amd_crb_drivers_SetQuaMode(uint8_t slave_index, uint32_t offset, uint32_t size, uint8_t *resp)
 {
@@ -694,3 +1006,84 @@ int amd_crb_drivers_SetQuaMode(uint8_t slave_index, uint32_t offset, uint32_t si
 	return 0;
 }
 
+
+
+/**
+ * @brief Writes data to flash memory with byte-level granularity
+ * 
+ * @param offset Starting address for write operation
+ * @param size Number of bytes to write
+ * @param resp Pointer to source data buffer
+ * @return int 0 on success, negative error code on failure
+ * 
+ * This function handles the read-modify-write cycle required for
+ * flash memory which requires full sector erasure before writing.
+ */
+int amd_crb_flash_byte_write(uint32_t offset, uint32_t size, uint8_t *resp)
+{
+#if CONFIG_SOC_SERIES_NPCX4
+	int rc;
+	off_t sector_start;
+	size_t chunk_len;
+	uint16_t sector_offset;
+	const uint8_t *src = (const uint8_t *)resp;
+	intflash_dev =	DEVICE_DT_GET(INT_FLASH);
+	// Validate input parameters
+	if (resp == NULL || size == 0) {
+		return -EINVAL;
+	}
+
+	while (size > 0) {
+		// Calculate current sector boundaries
+		sector_start = offset & ~(SECTOR_SIZE - 1);
+		sector_offset = offset - sector_start;
+
+		// Determine maximum writable chunk in current sector
+		chunk_len = MIN(size, SECTOR_SIZE - sector_offset);
+
+		// Read entire sector into buffer
+		rc = flash_read(intflash_dev, sector_start, sector_buffer, SECTOR_SIZE);
+		if (rc != 0) {
+			return rc;  // Propagate read error
+		}
+
+		// Check if sector erase is required
+		bool need_erase = false;
+		for (size_t i = 0; i < chunk_len; i++) {
+			// Detect if we need to change 0-1 bits (requires erase)
+			if ((src[i] & ~sector_buffer[sector_offset + i]) != 0) {
+			need_erase = true;
+			break;
+			}
+		}
+
+		if (need_erase) {
+			// Update sector buffer with new data
+			memcpy(&sector_buffer[sector_offset], src, chunk_len);
+
+		// Perform erase-write cycle
+			rc = flash_erase(intflash_dev, sector_start, SECTOR_SIZE);
+			if (rc != 0) {
+				return rc;  // Propagate erase error
+			}
+
+			rc = flash_write(intflash_dev, sector_start, sector_buffer, SECTOR_SIZE);
+			if (rc != 0) {
+				return rc;  // Propagate write error
+			}
+		} else {
+			// Direct write (only changing 1-0 bits)
+			rc = flash_write(intflash_dev, offset, src, chunk_len);
+			if (rc != 0) {
+				return rc;  // Propagate write error
+			}
+		}
+
+		// Advance to next chunk
+		offset += chunk_len;
+		src += chunk_len;
+		size -= chunk_len;
+	}
+#endif
+	return 0;  // Success
+}

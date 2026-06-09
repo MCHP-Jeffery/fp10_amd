@@ -8,6 +8,13 @@ config ACPI
 	default y
 	help
 	  Indicate if EC supports ACPI.
+	  
+config ACPI_DAC_PWR
+	bool "Enable ACPI DAC Power"
+	default y
+	help
+	  Indicate if EC supports ACPI DAC Power adjust.
+	  
 
 config ACPI_LOG_LEVEL
 	int "ACPI log level"

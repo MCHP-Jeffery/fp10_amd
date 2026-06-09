@@ -51,8 +51,6 @@ Feature Description
 This feature describes how EC to handle with the APU power sequence to meet APU power sequence requirement for different status transition.
 
 Firmware Requirements Document Reference
-================================
-https://confluence.amd.com/pages/viewpage.action?pageId=59819525
 
 Feature Execution Flow
 ================================

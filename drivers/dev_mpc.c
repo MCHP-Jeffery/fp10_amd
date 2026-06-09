@@ -8,17 +8,23 @@
 #include <stdbool.h>
 #include <errno.h>
 #include <assert.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "board_config.h"
 #include <stdarg.h>
 #include <dev_utility.h>
 #include <i2c_hub.h>
 #include <board_id.h>
+#include "debug_info.h"
+#include "amd_crb_modbusrtu_driver.h"
 
 LOG_MODULE_REGISTER(mpc, CONFIG_MPC_LOG_LEVEL);
 
 #ifndef MPC_I2C_ADDRESS
 #define MPC_I2C_ADDRESS      0x37
+#endif
+
+#ifndef MPC_SAME_POSTCODE_RETRY_COUNT
+#define MPC_SAME_POSTCODE_RETRY_COUNT  (8)
 #endif
 
 uint8_t mpcDev = I2C_2;
@@ -28,11 +34,13 @@ static FRAME_BUF_MPC_32BIT _s_frameUser;
 static FRAME_BUF_MPC_32BIT _s_frameWorkCopy;
 static FRAME_BUF_MPC_32BIT _s_frameFlushed;
 static bool  _s_enable_mpc = true; /* used to global enable or disable MPC */
-/* mpc event */
-static struct k_work_poll mpc_work;
-static struct k_poll_event mpc_work_event;
-static struct k_poll_signal mpc_work_signal;
-
+/* mpc thread */
+static struct k_sem mpc_sem;
+static struct k_thread mpc_thread_data;
+static K_THREAD_STACK_DEFINE(mpc_thread_stack, 1024);
+extern uint8_t g_WAIE_RITE;
+extern uint8_t waie_syc_flag;
+static dev_mpc_update_callback_t _s_update_callback = NULL;
 static uint8_t _s_digMap[16] = {
 	0x00, // 0
 	0x01, // 1
@@ -52,6 +60,33 @@ static uint8_t _s_digMap[16] = {
 	0x0F  // F
 };
 
+#if CONFIG_MODBUSRTU
+
+/**
+ * _mpc_regAccess_uart
+ *
+ * @param [in]   isRead;     0 - to write, 1 - to read
+ * @param [in]  slvAddr;      modbus address
+ * @param [in]      reg;     registers  offset
+ * @param [in]     pBuf;     data buffer pointer
+ * @param [in]      len;     data length/register width
+ * @return 0 If successful.
+ * @return -EIO General input / output error.
+ *
+ * @note
+ *  uart read and write to the MPC module
+ */
+static uint32_t _mpc_regAccess_uart(bool isRead, uint8_t slvAddr, uint16_t reg, uint8_t * pBuf, uint32_t len)
+{
+	int ret = 0;
+	if (isRead == false)
+		ret = amd_crb_modbusrtu_write(slvAddr, reg, pBuf, len);
+	else
+		ret = amd_crb_modbusrtu_read(slvAddr, reg, NULL, len);
+
+	return ret;
+}
+#else
 /**
  * _mpc_regAccess
  *
@@ -66,7 +101,7 @@ static uint8_t _s_digMap[16] = {
  * @note
  *  I2C read and write to the MPC module
  */
-static uint32_t _mpc_regAccess(bool isRead, uint8_t slvAddr, uint8_t reg, void * pBuf, uint32_t len)
+static uint32_t _mpc_regAccess(bool isRead, uint8_t slvAddr, uint16_t reg, void * pBuf, uint32_t len)
 {
 	uint8_t retry = 1;
 	uint32_t ret = 0;
@@ -92,24 +127,35 @@ static uint32_t _mpc_regAccess(bool isRead, uint8_t slvAddr, uint8_t reg, void *
 			return ret;
 	}
 	if (!retry) {
+		info_value_increase(INFO_I2C_MPC, 1);
 		LOG_ERR("[!!Fatal error!!] on %s MPC slv%02X [%02X], ret %d", isRead ? "R" : "W", slvAddr, reg, ret);
 		_s_forceWriteFlag = true;
 	}
 	return ret;
 }
 
+#endif
+
 /**
  * _mpc_setData
  *
  * @param [in]   	slv;     I2C address
  * @param [in]     data;     set data
+ * @return 0 If successful.
+ * @return non-zero on error.
  *
  * @note
  *  set data to mpc
  */
-static void _mpc_setData(uint8_t slv, uint64_t data)
+static int _mpc_setData(uint8_t slv, uint64_t data)
 {
-	 _mpc_regAccess(0, slv, DEV_MPC_POSTCODE_REG, (uint8_t *) &data, 8);
+	int ret;
+#if CONFIG_MODBUSRTU
+	ret = _mpc_regAccess_uart(0, slv, DEV_MPC_POSTCODE_REG, (uint8_t *) &data, 8);
+#else
+	ret = _mpc_regAccess(0, slv, DEV_MPC_POSTCODE_REG, (uint8_t *) &data, 8);
+#endif
+	return ret;
 }
 
 /**
@@ -122,8 +168,14 @@ static void _mpc_setData(uint8_t slv, uint64_t data)
  */
 static void _mpc_stringOn(uint8_t slv)
 {
-	  uint8_t w_data =1;
-		_mpc_regAccess(0, slv, DEV_MPC_DISPLAY_MODE_REG, (uint8_t *) &w_data, 1);
+	uint8_t w_data =1;
+#if CONFIG_MODBUSRTU
+	uint16_t SendBuf;
+	SendBuf = w_data;
+	 _mpc_regAccess_uart(0, slv, DEV_MPC_DISPLAY_MODE_REG, (uint8_t*)&SendBuf, 2);
+#else
+	_mpc_regAccess(0, slv, DEV_MPC_DISPLAY_MODE_REG, (uint8_t *) &w_data, 1);
+#endif
 }
 
 /**
@@ -137,7 +189,13 @@ static void _mpc_stringOn(uint8_t slv)
 static void _mpc_stringOff(uint8_t slv)
 {
 	 uint8_t w_data =0;
+#if CONFIG_MODBUSRTU
+	uint16_t SendBuf;
+	SendBuf = w_data;
+	 _mpc_regAccess_uart(0, slv, DEV_MPC_DISPLAY_MODE_REG, (uint8_t*)&SendBuf, 2);
+#else
 	 _mpc_regAccess(0, slv, DEV_MPC_DISPLAY_MODE_REG, (uint8_t *) &w_data, 1);
+#endif
 }
 
 /**
@@ -152,8 +210,14 @@ static void _mpc_stringOff(uint8_t slv)
  */
 static void _mpc_turnOn(uint8_t slv, uint8_t brightness, uint8_t limit)
 {
-  uint8_t u8val = 0; 
-  _mpc_regAccess(0, slv, DEV_MPC_DIGIT_CTRL_REG, (uint8_t *) &u8val, 1);
+	uint8_t u8val = 0; 
+#if CONFIG_MODBUSRTU
+	uint16_t SendBuf;
+	SendBuf = u8val;
+	 _mpc_regAccess_uart(0, slv, DEV_MPC_DIGIT_CTRL_REG, (uint8_t*)&SendBuf, 2);
+#else
+	_mpc_regAccess(0, slv, DEV_MPC_DIGIT_CTRL_REG, (uint8_t *) &u8val, 1);
+#endif
 }
 
 /**
@@ -164,11 +228,15 @@ static void _mpc_turnOn(uint8_t slv, uint8_t brightness, uint8_t limit)
  * @note
  *  turn off the MPC
  */
-static void _mpc_turnOff(uint8_t slv)
-{
-	uint8_t u8val = 0xff; 
-	_mpc_regAccess(0, slv, DEV_MPC_DIGIT_CTRL_REG, (uint8_t *) &u8val, 1);
-}
+// static void _mpc_turnOff(uint8_t slv)
+// {
+// #if CONFIG_MODBUSRTU
+// 	uint8_t u8val[2] = {0xff, 0xff}; 
+// 	 _mpc_regAccess_uart(0, slv, DEV_MPC_DIGIT_CTRL_REG, u8val, 2);
+// #else
+// 	_mpc_regAccess(0, slv, DEV_MPC_DIGIT_CTRL_REG, (uint8_t *) &u8val, 1);
+// #endif
+// }
 
 /**
  * _mpc_setlength
@@ -182,7 +250,13 @@ static void _mpc_turnOff(uint8_t slv)
 static void _mpc_setlength(uint8_t slv,uint8_t len)
 {
 	uint8_t u8val = len; 
+#if CONFIG_MODBUSRTU
+	uint16_t SendBuf;
+	SendBuf = u8val;
+	_mpc_regAccess_uart(0, slv, DEV_MPC_DATALENGH_REG, (uint8_t*)&SendBuf, 2);
+#else
 	_mpc_regAccess(0, slv, DEV_MPC_DATALENGH_REG, (uint8_t *) &u8val, 1);
+#endif
 }
 
 /**
@@ -196,7 +270,33 @@ static void _mpc_setlength(uint8_t slv,uint8_t len)
 static void _mpc_setboardid(uint8_t slv)
 {
 	uint8_t u8val = brdId();
+#if CONFIG_MODBUSRTU
+	uint16_t SendBuf;
+	SendBuf = u8val;
+	_mpc_regAccess_uart(0, slv, DEV_MPC_BOARDID_REG, (uint8_t*)&SendBuf, 2);
+#else
 	_mpc_regAccess(0, slv, DEV_MPC_BOARDID_REG, (uint8_t *) &u8val, 1);
+#endif
+}
+
+/**
+ * _mpc_setpost_counter
+ *
+ * @param [in]   	   slv;     I2C address
+ * @param [in]     counter;     post counter value
+ *
+ * @note
+ *  set the post counter to the MPC
+ */
+static void _mpc_setpost_counter(uint8_t slv,uint16_t counter)
+{
+#if CONFIG_MODBUSRTU
+	uint16_t SendBuf;
+	SendBuf = counter;
+	_mpc_regAccess_uart(0, slv, DEV_MPC_POSTCODE_COUNT_REG, (uint8_t*)&SendBuf, 2);
+#else
+	_mpc_regAccess(0, slv, DEV_MPC_BOARDID_REG, (uint8_t *) &counter, 1);
+#endif
 }
 
 /**
@@ -210,7 +310,11 @@ static void _mpc_setboardid(uint8_t slv)
  */
 static void _mpc_setEcVersion(uint8_t slv, uint8_t* version)
 {
+#if CONFIG_MODBUSRTU
+	_mpc_regAccess_uart(0, slv, DEV_MPC_EC_VERSION_REG, (uint8_t*) version, 5);
+#else
 	_mpc_regAccess(0, slv, DEV_MPC_EC_VERSION_REG, (uint8_t *) version, 5);
+#endif
 }
 
 /**
@@ -224,7 +328,12 @@ static void _mpc_setEcVersion(uint8_t slv, uint8_t* version)
  */
 static void _mpc_setPd0Version(uint8_t slv, uint8_t* version)
 {
+#if CONFIG_MODBUSRTU
+	_mpc_regAccess_uart(0, slv, DEV_MPC_PD0_VERSION_REG, (uint8_t*) version, 3);
+#else
 	_mpc_regAccess(0, slv, DEV_MPC_PD0_VERSION_REG, (uint8_t *) version, 3);
+#endif
+
 }
 
 /**
@@ -238,7 +347,12 @@ static void _mpc_setPd0Version(uint8_t slv, uint8_t* version)
  */
 static void _mpc_setPd1Version(uint8_t slv, uint8_t* version)
 {
+#if CONFIG_MODBUSRTU
+	_mpc_regAccess_uart(0, slv, DEV_MPC_PD1_VERSION_REG, (uint8_t*) version, 3);
+#else
 	_mpc_regAccess(0, slv, DEV_MPC_PD1_VERSION_REG, (uint8_t *) version, 3);
+#endif
+
 }
 
 /**
@@ -253,14 +367,37 @@ static void _mpc_setPd1Version(uint8_t slv, uint8_t* version)
  */
 static void _mpc_setMac(uint8_t slv, uint8_t* mac, uint8_t len)
 {
+#if CONFIG_MODBUSRTU
+	_mpc_regAccess_uart(0, slv, DEV_MPC_MAC_REG, (uint8_t*) mac, len);
+#else
 	_mpc_regAccess(0, slv, DEV_MPC_MAC_REG, (uint8_t *) mac, len);
+#endif
 }
 
 /**
- * _mpc_setPd1Version
+ * _mpc_setCpuId
  *
  * @param [in]   	   slv;     I2C address
- * @param [in]         mac;     bios version
+ * @param [in]         cpuid;   cpu id
+ * @param [in]         len;     cpu id length
+ *
+ * @note
+ *  set the cpu id to the MPC
+ */
+static void _mpc_setCpuId(uint8_t slv, uint8_t* cpuid, uint8_t len)
+{
+#if CONFIG_MODBUSRTU
+	_mpc_regAccess_uart(0, slv, DEV_SOCID_EAX_REG, (uint8_t*) cpuid, len);
+#else
+	_mpc_regAccess(0, slv, DEV_SOCID_EAX_REG, (uint8_t *) cpuid, len);
+#endif
+}
+
+/**
+ * _mpc_setBver
+ *
+ * @param [in]   	   slv;     I2C address
+ * @param [in]         ver;     bios version
  * @param [in]         len;     bios version length
  *
  * @note
@@ -268,8 +405,14 @@ static void _mpc_setMac(uint8_t slv, uint8_t* mac, uint8_t len)
  */
 static void _mpc_setBver(uint8_t slv, uint8_t* ver, uint8_t len)
 {
+#if CONFIG_MODBUSRTU
+	_mpc_regAccess_uart(0, slv, DEV_MPC_BVER_REG, (uint8_t*) ver, len);
+#else
 	_mpc_regAccess(0, slv, DEV_MPC_BVER_REG, (uint8_t *) ver, len);
+
+#endif
 }
+ unsigned short count2 =0;
 
 /**
  * _mpc_render
@@ -279,8 +422,11 @@ static void _mpc_setBver(uint8_t slv, uint8_t* ver, uint8_t len)
  */
 static void _mpc_render (void)
 {
+	static uint64_t s_last_rawData = 0;
 	bool forceWrite = false;
 	bool onOff = false;
+	static int ret = 0;
+	static int retry = 0;
 	int key = irq_lock();
 	memcpy(&_s_frameWorkCopy, &_s_frameUser, sizeof(FRAME_BUF_MPC_32BIT));
 	if (_s_forceWriteFlag) {
@@ -294,28 +440,52 @@ static void _mpc_render (void)
 	/*
 	 * On/Off
 	 */
-  if (forceWrite) {
+	if (forceWrite) {
 		forceWrite = true;
 		if(_s_frameUser.OnOrOff) {
 			_mpc_turnOn(MPC_I2C_ADDRESS, u8tmp, 3);
 		}
-		else {
-			_mpc_turnOff(MPC_I2C_ADDRESS);
-		}
+		// else {
+		// 	_mpc_turnOff(MPC_I2C_ADDRESS);
+		// }
 		onOff = true;
 	}
-	
-	if (!_s_enable_mpc)
-		return;
 
+	/* When MPC is disabled (turned off), keep displaying dashes */
+	if (!_s_enable_mpc) {
+		/* Ensure dashes are displayed when disabled */
+			_s_tmp_isstring = true;
+			_mpc_stringOn(MPC_I2C_ADDRESS);
+			k_msleep(1);
+			uint64_t dash_data = 0x2D2D2D2D2D2D2D2DULL; /* ASCII '-' = 0x2D */
+			_mpc_setData(MPC_I2C_ADDRESS, dash_data);
+			s_last_rawData = dash_data;
+		return;
+	}
+	
 	/*
 	 * data
 	 */
 	uint64_t datahigh = (uint64_t)_s_frameUser.rawHigh << 32;
 	uint64_t datalow = _s_frameUser.rawLow;
 	uint64_t data = datahigh + datalow;
+
+	if (s_last_rawData == data) {
+		if (ret == 0) {
+			goto skip_postcode;
+		}
+
+		if (++retry > MPC_SAME_POSTCODE_RETRY_COUNT) {
+			/* Give up after 3 failed attempts with same data */
+			goto skip_postcode;
+		}
+	} else {
+		retry = 0;
+	}
+
 	LOG_DBG("_mpc_render rawLow %x", _s_frameUser.rawLow);
 	LOG_DBG("_mpc_render rawHigh%x", _s_frameUser.rawHigh);
+
 	if(_s_tmp_isstring !=_s_frameUser.isstring) {
 		_s_tmp_isstring = _s_frameUser.isstring;
 		if(_s_tmp_isstring) {
@@ -330,40 +500,70 @@ static void _mpc_render (void)
 	if (onOff) {
 		k_msleep(1);
 	}
-	
-	_mpc_setData(MPC_I2C_ADDRESS, data);
+	ret = _mpc_setData(MPC_I2C_ADDRESS, data);
+	if (0) {
+		_mpc_setpost_counter(MPC_I2C_ADDRESS, count2++);
+	}
+	s_last_rawData = data;
+
+skip_postcode:
+
+#if CONFIG_SFH
+#if CONFIG_MODBUSRTU
+	unsigned char pack_i =0;
+	if(g_WAIE_RITE)   // only if WAITE is enable then loop read waie
+	{
+		for(pack_i =0;pack_i<18;pack_i++)
+		{
+			_mpc_regAccess_uart(1, MPC_I2C_ADDRESS, DEV_WAIE_POWER_REG+pack_i*50, NULL, 50);
+			k_msleep(10);
+		}
+		waie_syc_flag = 1;
+	}
+#endif
+#endif
 	memcpy(&_s_frameFlushed, &_s_frameWorkCopy, sizeof(FRAME_BUF_MPC_32BIT));
 }
 
 /**
  * _mpc_timerCallback
  *
+ * @param [in]   timer;     pointer to timer structure
+ *
  * @note
  * mpc timer callback
  */
 static void _mpc_timerCallback (struct k_timer *timer)
 {
-	k_poll_signal_raise(&mpc_work_signal, 1);
+	k_sem_give(&mpc_sem);
 }
 
-K_TIMER_DEFINE(mpc_timer,_mpc_timerCallback,NULL);
+K_TIMER_DEFINE(mpc_timer, _mpc_timerCallback, NULL);
+
 /**
- * _MPC_eventCallback
+ * _MPC_threadFunction
+ *
+ * @param [in]   arg1;     thread argument 1 (unused)
+ * @param [in]   arg2;     thread argument 2 (unused)
+ * @param [in]   arg3;     thread argument 3 (unused)
  *
  * @note
- *  mpc event callback
+ *  mpc thread function
  */
-static void _MPC_eventCallback (struct k_work *w)
+static void _MPC_threadFunction(void *arg1, void *arg2, void *arg3)
 {
-	if (mpc_work_signal.result) {
-		_mpc_render();
+	while (1) {
+		k_sem_take(&mpc_sem, K_FOREVER);
+
+		if ((app_pseq_systemState() != SYSTEM_G3_STATE) && (app_pseq_systemState() != SYSTEM_S5_STATE)) {
+			_mpc_render();
+		}
+
+		/* Call the registered callback if available */
+		if (_s_update_callback != NULL) {
+			_s_update_callback();
+		}
 	}
-	mpc_work_event.state = K_POLL_STATE_NOT_READY;
-	mpc_work_signal.signaled = 0;
-	k_work_poll_submit(
-		&mpc_work,
-		&mpc_work_event, 1,
-		K_FOREVER);
 }
 
 /***************************************
@@ -390,19 +590,21 @@ void dev_mpc_init(uint8_t i2cPort)
 	_s_frameUser.brightnessAll = 16;
 	_s_frameUser.brightnessHalf = 8;
 
-	k_poll_signal_init(&mpc_work_signal);
-	k_poll_event_init(&mpc_work_event,
-					  K_POLL_TYPE_SIGNAL,
-					  K_POLL_MODE_NOTIFY_ONLY,
-					  &mpc_work_signal);
-	k_work_poll_init(&mpc_work, _MPC_eventCallback);
-	k_work_poll_submit(
-		&mpc_work,
-		&mpc_work_event, 1,
-		K_FOREVER);
-	k_timer_start(&mpc_timer,K_MSEC(500),K_MSEC(500));
+	k_sem_init(&mpc_sem, 0, 1);
+	k_thread_create(&mpc_thread_data, mpc_thread_stack,
+					K_THREAD_STACK_SIZEOF(mpc_thread_stack),
+					_MPC_threadFunction,
+					NULL, NULL, NULL,
+					K_PRIO_PREEMPT(7), 0, K_NO_WAIT);
+	k_thread_name_set(&mpc_thread_data, "mpc_thread");
+	k_timer_start(&mpc_timer, K_MSEC(200), K_MSEC(200));
+#if CONFIG_MODBUSRTU
+	amd_crb_modbusrtu_init();
+#endif
 	_mpc_setlength(MPC_I2C_ADDRESS, 8);
 	_mpc_setboardid(MPC_I2C_ADDRESS);
+	uint64_t data =0;
+	_mpc_setData(MPC_I2C_ADDRESS, data);
 }
 
 /**
@@ -451,6 +653,20 @@ void dev_mpc_setMacVersion(uint8_t* macVer, uint8_t length)
 }
 
 /**
+ * dev_mpc_setCpuId
+ *
+ * @param [in]   	     cpuId;      cpu id
+ * @param [in]   	     length;     data length
+ *
+ * @note
+ *  report cpu id to MPC
+ */
+void dev_mpc_setCpuId(uint8_t* cpuId, uint8_t length)
+{
+	_mpc_setCpuId(MPC_I2C_ADDRESS, cpuId, length);
+}
+
+/**
  * dev_mpc_32bit_reset
  *
  * @note
@@ -469,7 +685,7 @@ void dev_mpc_32bit_reset(void)
 	_s_frameUser.rawHigh = 0; // 00000000
 
 	irq_unlock(key);
-	k_poll_signal_raise(&mpc_work_signal, 1);
+	k_sem_give(&mpc_sem);
 }
 
 /**
@@ -505,7 +721,7 @@ void dev_mpc_32bit_turnOff(void)
 	_s_enable_mpc = false;
 
 	irq_unlock(key);
-	k_poll_signal_raise(&mpc_work_signal, 1);
+	k_sem_give(&mpc_sem);
 }
 
 /**
@@ -522,22 +738,18 @@ void dev_mpc_32bit_postcode(uint32_t pc, uint8_t dp, uint8_t limit)
 {
 	LOG_DBG("dev_mpc_32bit_postcode data %08x", pc);
 	uint64_t rawData = 0;
-
 	int key = irq_lock();
-	
 	for (uint8_t i = 0; i < 8; i++) {
 		rawData |= (((uint64_t)_s_digMap[((pc >> (i * 4)) & 0x0F)]) << (i * 8));
 	}
 
 	_s_frameUser.scanLimit = limit;
-	_s_frameUser.rawLow = (rawData & 0xFFFFFFFF);
-	_s_frameUser.rawHigh = ((rawData >> 32) & 0xFFFFFFFF);
+	_s_frameUser.rawLow = pc;
+	_s_frameUser.rawHigh = 0;
 	_s_frameUser.DPs = dp;
 	_s_frameUser.isstring = 0;
 
 	irq_unlock(key);
-	// There is a problem, the ESP32 chip can't handle postcode quickly.
-	// k_poll_signal_raise(&mpc_work_signal, 1);
 }
 
 /**
@@ -557,7 +769,7 @@ void dev_mpc_32bit_scanLimit(uint8_t limit)
 {
 	_s_frameUser.scanLimit = limit;
 
-	k_poll_signal_raise(&mpc_work_signal, 1);
+	k_sem_give(&mpc_sem);
 }
 
 /**
@@ -575,7 +787,7 @@ void dev_mpc_32bit_DPs(uint8_t turnOnBits)
 {
 	_s_frameUser.DPs = turnOnBits;
 
-	k_poll_signal_raise(&mpc_work_signal, 1);
+	k_sem_give(&mpc_sem);
 }
 
 /**
@@ -607,6 +819,11 @@ void dev_mpc_show(uint32_t rawH, uint32_t rawL, uint8_t dp, uint8_t limit, bool 
 
 /**
  * dev_mpc_print
+ *
+ * @param [in]      format;     format string
+ * @param [in]         ...;     variable arguments
+ *
+ * @return true if successful, false otherwise
  *
  * @note
  *  mpc to show the chart
@@ -656,6 +873,8 @@ bool dev_mpc_print(const char * format, ...)
 /**
  * dev_mpc_set_sts
  *
+ * @param [in]      status;     enable or disable status
+ *
  * @note
  *  set MPC global enable and disable status
  */
@@ -666,7 +885,9 @@ void dev_mpc_set_sts(bool status)
 }
 
 /**
- * dev_mpc_set_sts
+ * dev_mpc_get_sts
+ *
+ * @return true if MPC is enabled, false otherwise
  *
  * @note
  *  get MPC global enable and disable status
@@ -676,4 +897,47 @@ bool dev_mpc_get_sts(void)
 	return _s_enable_mpc;
 }
 
+/**
+ * dev_mpc_setCpuOpn
+ *
+ * @param [in]      cpuOpn;     CPU OPN data
+ * @param [in]      length;     data length
+ *
+ * @note
+ *  set CPU OPN to MPC
+ */
+void dev_mpc_setCpuOpn(uint8_t* cpuOpn, uint8_t length)
+{
+#if CONFIG_MODBUSRTU
+	_mpc_regAccess_uart(0, MPC_I2C_ADDRESS, DEV_SOCID_OPN, (uint8_t *) cpuOpn, length);
+#endif
+}
 
+/**
+ * dev_mpc_setCpuSN
+ *
+ * @param [in]       cpuSn;     CPU serial number data
+ * @param [in]      length;     data length
+ *
+ * @note
+ *  set CPU serial number to MPC
+ */
+void dev_mpc_setCpuSN(uint8_t* cpuSn, uint8_t length)
+{
+#if CONFIG_MODBUSRTU
+	_mpc_regAccess_uart(0, MPC_I2C_ADDRESS, DEV_SOCID_SN, (uint8_t *) cpuSn, length);
+#endif
+}
+
+/**
+ * dev_mpc_register_update_callback
+ *
+ * @param [in]   callback;     callback function pointer
+ *
+ * @note
+ *  Register a callback function to be called when MPC update is requested
+ */
+void dev_mpc_register_update_callback(dev_mpc_update_callback_t callback)
+{
+	_s_update_callback = callback;
+}

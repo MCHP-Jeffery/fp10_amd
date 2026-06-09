@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
 
 target_sources(app
     PRIVATE
@@ -53,7 +53,6 @@ target_sources_ifdef(CONFIG_PWRMGMT app
 target_sources_ifdef(CONFIG_SMCHOST app
     PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/smchost/smchost.c
-    ${CMAKE_CURRENT_LIST_DIR}/smchost/smchost_info.c
     ${CMAKE_CURRENT_LIST_DIR}/smchost/smchost_pm.c
     ${CMAKE_CURRENT_LIST_DIR}/smchost/smc.c
     ${CMAKE_CURRENT_LIST_DIR}/smchost/sci.c
@@ -83,8 +82,12 @@ target_sources_ifdef(CONFIG_ESPI_PERIPHERAL_8042_KBC app
 target_sources_ifdef(CONFIG_SFH app
     PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/sfh/app_sfh.c
+    ${CMAKE_CURRENT_LIST_DIR}/sfh/app_sfh_waie.c
+    ${CMAKE_CURRENT_LIST_DIR}/sfh/app_sfh_fn.c
     PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/sfh/app_sfh.h
+    ${CMAKE_CURRENT_LIST_DIR}/sfh/app_sfh_waie.h
+    ${CMAKE_CURRENT_LIST_DIR}/sfh/app_sfh_fn.h
     )
 
 target_sources_ifdef(CONFIG_USBC_CCGX app
@@ -190,13 +193,20 @@ target_sources_ifdef(CONFIG_FAN_CONTROL app
     )
 
 if (CONFIG_ECDBGI_SUPPORT)
-    target_sources_ifdef(CONFIG_ECDBGI_SUPPORT app
+    # espi_validation.c is NPCX-specific (uses struct espi_reg / NPCX_VWEV* / npcx
+    # GET_FIELD macros); only build it on Nuvoton. debug_info.c is portable.
+    target_sources_ifdef(CONFIG_SOC_SERIES_NPCX4 app
         PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}/ec_debug/espi_validation.c
+        )
+    target_sources_ifdef(CONFIG_ECDBGI_SUPPORT app
+        PRIVATE
+		${CMAKE_CURRENT_LIST_DIR}/ec_debug/debug_info.c
         )
     target_sources(app
         PUBLIC
         ${CMAKE_CURRENT_LIST_DIR}/ec_debug/ec_debug.h
+		${CMAKE_CURRENT_LIST_DIR}/ec_debug/debug_info.h
         )
 endif()
 

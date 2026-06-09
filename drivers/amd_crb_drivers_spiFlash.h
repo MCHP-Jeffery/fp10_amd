@@ -106,6 +106,16 @@ int amd_crb_drivers_SetContinueMode(uint8_t slave_index, uint32_t offset, uint32
 int amd_crb_drivers_GetStatus2(uint8_t slave_index, uint32_t offset, uint32_t size, uint8_t *resp);
 int amd_crb_drivers_SetQuaMode(uint8_t slave_index, uint32_t offset, uint32_t size, uint8_t *resp);
 
+int amd_crb_drivers_spi_reset(void);
+int amd_crb_drivers_spi_rom_config(uint8_t *resp);
+
+
+int amd_crb_drivers_sFlash_int_read(uint32_t offset, uint32_t size, uint8_t *resp);
+int amd_crb_drivers_sFlash_int_write(uint32_t offset, uint32_t size, uint8_t *resp);
+int amd_crb_drivers_sFlash_int_erase(uint32_t offset, uint32_t size);
+int amd_crb_drivers_sFlash_int_sUniqId(uint32_t size, uint8_t *resp);
+int amd_crb_flash_byte_write(uint32_t offset, uint32_t len, uint8_t *resp);
+
 
 
 #endif // end of AMD_CRB_DRIVERS_SPI_FLASH_H_

@@ -3,11 +3,10 @@
  ******************************************************************************
  */
 
-
 #include <errno.h>
-#include <zephyr.h>
-#include <device.h>
-#include <drivers/ps2.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/drivers/ps2.h>
 #include "board_config.h"
 #include "keyboard_utility.h"
 #include "ps2kbaux.h"
@@ -15,7 +14,7 @@
 #include "sci.h"
 #include "scicodes.h"
 #include "smc.h"
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 LOG_MODULE_DECLARE(kbchost, CONFIG_KBCHOST_LOG_LEVEL);
 
 #define SCAN_CODE_SET_TWO		2U
@@ -64,6 +63,13 @@ static ps2_func cb_ops[] = {
 	[DISABLE_CALLBACK] = ps2_disable_callback,
 };
 
+/**
+ * @brief Convert scan code set 1 to key number
+ *
+ * @param sc1 Scan code set 1 value
+ * @param key_num Pointer to store the key number
+ * @return 0 on success, -EINVAL if scan code not recognized
+ */
 static int convert_sc1_to_keynumber(uint8_t sc1, uint8_t *key_num)
 {
 	/* We ignore makes and breaks as we just want
@@ -120,6 +126,12 @@ static int convert_sc1_to_keynumber(uint8_t sc1, uint8_t *key_num)
 	return 0;
 }
 
+/**
+ * @brief Check if Ctrl+Alt+Shift combination is pressed
+ *
+ * @param data Scan code data byte
+ * @return true if all three modifier keys are pressed, false otherwise
+ */
 static bool ctrl_alt_shift_sc1(uint8_t data)
 {
 	uint8_t filtered_data;
@@ -152,6 +164,13 @@ static bool ctrl_alt_shift_sc1(uint8_t data)
 	return false;
 }
 
+/**
+ * @brief Execute callback control operation with retries
+ *
+ * @param cmd Callback command (enable or disable)
+ * @param dev PS2 device pointer
+ * @return 0 on success, negative error code on failure
+ */
 static int do_control_callback(enum ps2_cmd cmd, const struct device *dev)
 {
 	int err;
@@ -169,6 +188,12 @@ static int do_control_callback(enum ps2_cmd cmd, const struct device *dev)
 	return err;
 }
 
+/**
+ * @brief PS2 keyboard data callback handler
+ *
+ * @param dev PS2 device pointer
+ * @param value Received scan code value
+ */
 static void ps2_keyboard_callback(const struct device *dev, uint8_t value)
 {
 	int ret;
@@ -219,8 +244,6 @@ static void ps2_keyboard_callback(const struct device *dev, uint8_t value)
 							data.sci_code;
 						enqueue_sci(SCI_HOTKEY_CAS);
 					} else {
-						// g_acpi_tbl.acpi_hotkey_scan =
-						// 	data.sci_code;
 						enqueue_sci(SCI_HOTKEY);
 					}
 				}
@@ -231,11 +254,24 @@ static void ps2_keyboard_callback(const struct device *dev, uint8_t value)
 	}
 }
 
+/**
+ * @brief PS2 mouse data callback handler
+ *
+ * @param dev PS2 device pointer
+ * @param value Received mouse data value
+ */
 static void ps2_mouse_callback(const struct device *dev, uint8_t value)
 {
 	mouse_callback(value);
 }
 
+/**
+ * @brief Initialize PS2 keyboard interface
+ *
+ * @param callback Application callback for keyboard data
+ * @param initial_set Pointer to initial scan code set
+ * @return 0 on success, negative error code on failure
+ */
 int ps2_keyboard_init(const ps2_callback callback, uint8_t *initial_set)
 {
 
@@ -246,10 +282,9 @@ int ps2_keyboard_init(const ps2_callback callback, uint8_t *initial_set)
 		return -EINVAL;
 	}
 
-	keyboard_dev = device_get_binding(PS2_KEYBOARD);
-
-	if (!keyboard_dev) {
-		LOG_ERR("PS2 kbd binding failed");
+	keyboard_dev = DEVICE_DT_GET(PS2_KEYBOARD);
+	if (!device_is_ready(keyboard_dev)) {
+		LOG_ERR("PS2 keyboard device not ready");
 		return -EIO;
 	}
 
@@ -269,6 +304,11 @@ int ps2_keyboard_init(const ps2_callback callback, uint8_t *initial_set)
 	return 0;
 }
 
+/**
+ * @brief Write data to PS2 keyboard
+ *
+ * @param data Data byte to write
+ */
 void ps2_keyboard_write(uint8_t data)
 {
 	if (ps2_write(keyboard_dev, data)) {
@@ -276,6 +316,9 @@ void ps2_keyboard_write(uint8_t data)
 	}
 }
 
+/**
+ * @brief Disable PS2 keyboard callback
+ */
 void ps2_keyboard_disable(void)
 {
 	if (do_control_callback(DISABLE_CALLBACK, keyboard_dev)) {
@@ -283,6 +326,9 @@ void ps2_keyboard_disable(void)
 	}
 }
 
+/**
+ * @brief Enable PS2 keyboard callback
+ */
 void ps2_keyboard_enable(void)
 {
 	if (do_control_callback(ENABLE_CALLBACK, keyboard_dev)) {
@@ -290,6 +336,12 @@ void ps2_keyboard_enable(void)
 	}
 }
 
+/**
+ * @brief Initialize PS2 mouse interface
+ *
+ * @param callback Application callback for mouse data
+ * @return 0 on success, negative error code on failure
+ */
 int ps2_mouse_init(ps2_callback callback)
 {
 	int ret;
@@ -299,10 +351,9 @@ int ps2_mouse_init(ps2_callback callback)
 		return -EINVAL;
 	}
 
-	mouse_dev = device_get_binding(PS2_MOUSE);
-
-	if (!mouse_dev) {
-		LOG_ERR("PS/2 mb binding failed");
+	mouse_dev = DEVICE_DT_GET(PS2_MOUSE);
+	if (!device_is_ready(mouse_dev)) {
+		LOG_ERR("PS2 mouse device not ready");
 		return -EIO;
 	}
 
@@ -324,6 +375,11 @@ int ps2_mouse_init(ps2_callback callback)
 	return 0;
 }
 
+/**
+ * @brief Write data to PS2 mouse
+ *
+ * @param data Data byte to write
+ */
 void ps2_mouse_write(uint8_t data)
 {
 	if (ps2_write(mouse_dev, data)) {
@@ -331,6 +387,9 @@ void ps2_mouse_write(uint8_t data)
 	}
 }
 
+/**
+ * @brief Disable PS2 mouse callback
+ */
 void ps2_mouse_disable(void)
 {
 	if (do_control_callback(DISABLE_CALLBACK, mouse_dev)) {
@@ -338,10 +397,12 @@ void ps2_mouse_disable(void)
 	}
 }
 
+/**
+ * @brief Enable PS2 mouse callback
+ */
 void ps2_mouse_enable(void)
 {
 	if (do_control_callback(ENABLE_CALLBACK, mouse_dev)) {
 		LOG_ERR("PS/2 mb enable failed");
 	}
 }
-

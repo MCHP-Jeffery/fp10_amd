@@ -23,7 +23,7 @@
  */
 void smchost_cmd_pm_handler(uint8_t command);
 
-#ifdef CONFIG_THERMAL_MANAGEMENT
+#if CONFIG_THERMAL_MANAGEMENT
 /**
  * @brief Handle extended SMC commands for thermal management.
  *

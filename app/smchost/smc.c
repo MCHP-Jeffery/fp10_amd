@@ -4,11 +4,11 @@
 */
 
 #include <errno.h>
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <soc.h>
 #include "gpio_ec.h"
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "smc.h"
 #include "sci.h"
 #include "smchost.h"
@@ -795,100 +795,40 @@ static const bool acpi_tbl_attr[256] = {
 
 static uint8_t g_wake_status;
 
+/**
+ * @brief Get the current wake status.
+ *
+ * @return Current wake status byte.
+ */
 uint8_t smc_get_wake_sts(void)
 {
 	return g_wake_status;
 }
 
+/**
+ * @brief Clear the wake status.
+ */
 void smc_clear_wake_sts(void)
 {
 	g_wake_status = 0;
 }
 
+/**
+ * @brief Generate a wake event with the specified reason.
+ *
+ * @param wake_reason The wake reason to set.
+ */
 void smc_generate_wake(uint8_t wake_reason)
 {
 	g_wake_status |= wake_reason;
-	//[AMD]++ Comment out temporarily
-	//gpio_write_pin(WAKE_SCI, 0);
-	//[AMD]-- Comment out temporarily 
-
 }
 
-//[AMD]++ Comment out temporarily 
-//void smc_update_thermal_sensor(enum acpi_thrm_sens_idx idx, int16_t temp)
-//{
-//	switch (idx) {
-//	case ACPI_THRM_SEN_1:
-//		g_acpi_tbl.acpi_sen1 = temp;
-//		break;
-//
-//	case ACPI_THRM_SEN_2:
-//		g_acpi_tbl.acpi_sen2 = temp;
-//		break;
-//
-//	case ACPI_THRM_SEN_3:
-//		g_acpi_tbl.acpi_sen3 = temp;
-//		break;
-//
-//	case ACPI_THRM_SEN_4:
-//		g_acpi_tbl.acpi_sen4 = temp;
-//		break;
-//
-//	case ACPI_THRM_SEN_5:
-//		g_acpi_tbl.acpi_sen5 = temp;
-//		break;
-//
-//	default:
-//		break;
-//	}
-//}
-//
-//void smc_update_gpu_temperature(int temp)
-//{
-//	g_acpi_tbl.acpi_gpu_temp = temp;
-//}
-//
-//void smc_update_cpu_temperature(int temp)
-//{
-//	g_acpi_tbl.acpi_remote_temp = temp;
-//}
-//
-//void smc_update_pch_dts_temperature(int temp)
-//{
-//	g_acpi_tbl.acpi_pch_dts_temp = temp;
-//}
-//
-//void smc_update_fan_tach(uint8_t fan_idx, uint16_t rpm)
-//{
-//	switch (fan_idx) {
-//	case FAN_CPU:
-//		g_acpi_tbl.acpi_cpu_fan_rpm = rpm;
-//		break;
-//
-//	case FAN_REAR:
-//	case FAN_GFX:
-//	default:
-//		LOG_WRN("Missing acpi fields for fan %d", fan_idx);
-//		break;
-//	}
-//}
-//
-//void smc_update_therm_trip_status(uint16_t status)
-//{
-//	if (status) {
-//		/* Send Therm_trip SCI only when local copy of sensor trip
-//		 * status changes i.e. a non zero status.
-//		 * ACPI sensor status can be read & modified by the host.
-//		 * Typically DTT clears the status right after its read.
-//		 */
-//		LOG_WRN("Trip stat %x %x", status,
-//			g_acpi_tbl.acpi_therm_snsr_sts);
-//		g_acpi_tbl.acpi_therm_snsr_sts |= status;
-//		enqueue_sci(SCI_THERMTRIP);
-//	}
-//}
-//[AMD]--
-
+/**
+ * @brief Check if ACPI offset is write permitted.
+ *
+ * @param offset The ACPI table offset to check.
+ * @return true if write is permitted, false otherwise.
+ */
 bool smc_is_acpi_offset_write_permitted(uint8_t offset)
 {
 	return acpi_tbl_attr[offset];

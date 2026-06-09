@@ -3,12 +3,12 @@
 * Modifications copyright (c) 2023 Advanced Micro Devices, Inc.
 */
 
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <soc.h>
-#include <drivers/spi.h>
-#include <drivers/espi.h>
-#include <drivers/espi_saf.h>
+#include <zephyr/drivers/spi.h>
+#include <zephyr/drivers/espi.h>
+#include <zephyr/drivers/espi_saf.h>
 #include "saf_spi_transaction.h"
 #include "saf_spi_winbond.h"
 
@@ -61,85 +61,27 @@ static struct saf_spi_transaction winbond_qspi_cmds[] = {
 	},
 };
 
-/* SAF bridge Windbond configuration
+/**
+ * @brief Get the Winbond SAF configuration
  *
- * SAF bridge translates eSPI flash requests into SPI bus transactions
- * hence need to know the vendor-specific commands for each of the following
- * transactions.
- *
- * Refer to espi_saf driver subystem for additional details.
- *
+ * @return Pointer to the SAF configuration structure
  */
-static const struct espi_saf_flash_cfg flash_w25qxxx = {
-#ifdef CONFIG_SOC_SERIES_MEC172X
-	.version = MCHP_SAF_VER_2,
-#endif
-	.flashsz = W25Q_CAPACITY_BYTES,
-	.opa = MCHP_SAF_OPCODE_REG_VAL(WRITE_ENABLE_OPCODE,
-				       ERASE_SUSPEND_OPCODE,
-				       ERASE_RESUME_OPCODE,
-				       READ_STATUS_1_OPCODE),
-	.opb = MCHP_SAF_OPCODE_REG_VAL(SECTOR_ERASE_OPCODE,
-				       BLOCK_ERASE_32K_OPCODE,
-				       BLOCK_ERASE_64K_OPCODE,
-				       PAGE_PROGRAM_OPCODE),
-	.opc = MCHP_SAF_OPCODE_REG_VAL(FAST_READ_IO_OPCODE,
-				       EXIT_QPI_OPCODE,
-				       CONTINUOUS_MODE_OPCODE,
-				       READ_STATUS_2_OPCODE),
-#ifdef CONFIG_SOC_SERIES_MEC172X
-	.opd = MCHP_SAF_OPCODE_REG_VAL(POWER_DOWN,
-				       RELEASE_POWER_DOWN,
-				       0U,
-				       0U),
-#endif
-	.cont_prefix = 0U,
-	.cs_cfg_descr_ids = MCHP_CS0_CFG_DESCR_IDX_REG_VAL,
-	.poll2_mask = SAF_POLL_MASK,
-	.flags = SAF_FLAGS,
-	.descr = {
-		SAF_DESCR_CM_RD_D0,
-		SAF_DESCR_CM_RD_D1,
-		SAF_DESCR_CM_RD_D2,
-		SAF_DESCR_ENTER_CM_D0,
-		SAF_DESCR_ENTER_CM_D1,
-		SAF_DESCR_ENTER_CM_D2
-	}
-};
-
-static const struct espi_saf_cfg saf_cfg = {
-	.nflash_devices = CONFIG_SAF_SPI_DEVICES_COUNT,
-	.hwcfg = {
-#ifdef CONFIG_SOC_SERIES_MEC172X
-		.version = MCHP_SAF_VER_2,
-#else
-		.qmspi_cs_timing = MCHP_SAF_QMSPI_CS_TIMING,
-		.qmspi_cpha = MCHP_SAF_HW_CFG_FLAG_CPHA,
-#endif
-		.flags = 0,
-		.generic_descr = {
-			SAF_DESCR_EXIT_CM12,
-			SAF_DESCR_EXIT_CM13,
-			MCHP_SAF_POLL_DESCR14,
-			MCHP_SAF_POLL_DESCR15
-		},
-		.tag_map = {
-			MCHP_SAF_TAG_MAP0_DFLT,
-			MCHP_SAF_TAG_MAP1_DFLT,
-			MCHP_SAF_TAG_MAP2_DFLT
-			},
-	},
-	.flash_cfgs = (struct espi_saf_flash_cfg *)&flash_w25qxxx
-};
-
 const struct espi_saf_cfg *windbond_saf_cfg(void)
 {
 	return &saf_cfg;
 }
 
+/**
+ * @brief Get a QSPI command transaction structure by index
+ *
+ * @param command The command index to retrieve
+ * @return Pointer to the corresponding SAF SPI transaction structure
+ */
 struct saf_spi_transaction *windbond_qspi_cmd(enum saf_command_index command)
 {
-	__ASSERT(command >= ARRAY_SIZE(winbond_qspi_cmds),
+	__ASSERT(command < ARRAY_SIZE(winbond_qspi_cmds),
 		 "Invalid index");
 	return &winbond_qspi_cmds[command];
 }
+```
+=== FIX CODE END

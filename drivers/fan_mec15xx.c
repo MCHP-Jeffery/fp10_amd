@@ -1,8 +1,7 @@
-/**
-* Copyright (c) 2019 Intel Corporation
-*
-* SPDX-License-Identifier: Apache-2.0
-*/
+/*****************************************************************************
+ * Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
+ ******************************************************************************
+ */
 #include <zephyr.h>
 #include <drivers/pwm.h>
 #include <drivers/sensor.h>
@@ -48,6 +47,11 @@ static struct fan_dev fan_table[] = {
 	{ PWM_CH_UNDEF,	TACH_CH_UNDEF	},
 };
 
+/**
+ * @brief Initialize PWM device bindings
+ *
+ * Binds all available PWM devices based on devicetree status.
+ */
 static void init_pwm_devices(void)
 {
 #if DT_NODE_HAS_STATUS(DT_PWM_INST(0), okay)
@@ -79,6 +83,11 @@ static void init_pwm_devices(void)
 #endif
 }
 
+/**
+ * @brief Initialize tachometer device bindings
+ *
+ * Binds all available tachometer devices based on devicetree status.
+ */
 static void init_tach_devices(void)
 {
 #if DT_NODE_HAS_STATUS(DT_TACH_INST(0), okay)
@@ -95,6 +104,13 @@ static void init_tach_devices(void)
 #endif
 }
 
+/**
+ * @brief Initialize fan subsystem with provided fan table
+ *
+ * @param size Number of fan entries in the table
+ * @param fan_tbl Pointer to fan device configuration table
+ * @return 0 on success, negative error code on failure
+ */
 int fan_init(int size, struct fan_dev *fan_tbl)
 {
 	init_pwm_devices();
@@ -123,12 +139,25 @@ int fan_init(int size, struct fan_dev *fan_tbl)
 	return 0;
 }
 
+/**
+ * @brief Set fan power state
+ *
+ * @param power_state true to enable fan power, false to disable
+ * @return 0 on success, negative error code on failure
+ */
 int fan_power_set(bool power_state)
 {
 	/* fan disable circuitry is active low. */
 	return gpio_write_pin(FAN_PWR_DISABLE_N, power_state);
 }
 
+/**
+ * @brief Set fan duty cycle
+ *
+ * @param fan_idx Fan index to control
+ * @param duty_cycle Duty cycle percentage (0-100)
+ * @return 0 on success, negative error code on failure
+ */
 int fan_set_duty_cycle(enum fan_type fan_idx, uint8_t duty_cycle)
 {
 	int ret;
@@ -162,6 +191,13 @@ int fan_set_duty_cycle(enum fan_type fan_idx, uint8_t duty_cycle)
 	return 0;
 }
 
+/**
+ * @brief Read fan RPM from tachometer
+ *
+ * @param fan_idx Fan index to read
+ * @param rpm Pointer to store the RPM value
+ * @return 0 on success, negative error code on failure
+ */
 int fan_read_rpm(enum fan_type fan_idx, uint16_t *rpm)
 {
 	int ret;

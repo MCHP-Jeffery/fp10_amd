@@ -28,6 +28,11 @@ static const MD_ACPIPLANES_HANDLER_TABLE * _gs_pFixedPlane = NULL;
 static uint8_t _gs_fixedPlaneTabSize = 0;
 static MD_ACPI_HYPERPLANE_LAUNCHER _gs_pFixedFun = NULL;
 
+/**
+ * @brief Initialize the ACPI planes module
+ *
+ * Clears all plane registrations and resets internal state variables.
+ */
 void md_acpiplanes_init()
 {
 	memset(&_s_xAcpiPlanes, 0, sizeof(_s_xAcpiPlanes));
@@ -40,6 +45,14 @@ void md_acpiplanes_init()
 	_gs_pFixedFun = NULL;
 }
 
+/**
+ * @brief Register a handler table for an ACPI plane
+ *
+ * @param pTab Pointer to the handler table
+ * @param ui8tabSize Size of the handler table
+ * @param planeId Plane identifier to register
+ * @return true if registration successful, false otherwise
+ */
 bool md_acpiplanes_register_tab(const MD_ACPIPLANES_HANDLER_TABLE * pTab, uint8_t ui8tabSize, uint8_t planeId)
 {
 	/* The fixed plane has fixed plane ID 0xFF */
@@ -70,6 +83,13 @@ bool md_acpiplanes_register_tab(const MD_ACPIPLANES_HANDLER_TABLE * pTab, uint8_
 	return false;
 }
 
+/**
+ * @brief Register a launcher function for an ACPI plane
+ *
+ * @param pFun Pointer to the launcher function
+ * @param planeId Plane identifier to register
+ * @return true if registration successful, false otherwise
+ */
 bool md_acpiplanes_register_fun(MD_ACPI_HYPERPLANE_LAUNCHER pFun, uint8_t planeId)
 {
 	/* The fixed plane has fixed plane ID 0xFF */
@@ -99,6 +119,12 @@ bool md_acpiplanes_register_fun(MD_ACPI_HYPERPLANE_LAUNCHER pFun, uint8_t planeI
 	return false;
 }
 
+/**
+ * @brief Deregister an ACPI plane
+ *
+ * @param planeId Plane identifier to deregister
+ * @return true if deregistration successful, false if plane not found
+ */
 bool md_acpiplanes_deregister(uint8_t planeId)
 {
 	for (uint8_t i = 0; i < MD_ACPI_HYPERPLANE_MAX_PLANES; i++) {
@@ -113,6 +139,14 @@ bool md_acpiplanes_deregister(uint8_t planeId)
 	return false;
 }
 
+/**
+ * @brief Dispatch ACPI read/write operations to the appropriate plane handler
+ *
+ * @param isRead Non-zero for read operation, zero for write operation
+ * @param ui8Idx Register index to access
+ * @param pui8Data Pointer to data buffer for read/write
+ * @return 1 if handled successfully, 0 otherwise
+ */
 uint8_t md_acpiplanes_dispatcher(uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
 {
 	/* Handle the plane selector */
@@ -140,7 +174,7 @@ uint8_t md_acpiplanes_dispatcher(uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8D
 							_gs_pCurFun = _s_xAcpiPlanes[i].pFun;
 							_gs_acpiPlanesId = planeId;
 						} else {
-							// do nothing if the plane is not registered.
+							/* do nothing if the plane is not registered. */
 						}
 					}
 				}
@@ -226,5 +260,3 @@ uint8_t md_acpiplanes_dispatcher(uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8D
 
 	return 0;
 }
-
-

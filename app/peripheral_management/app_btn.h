@@ -68,4 +68,14 @@ void app_btn_monitor (void);
  */
 uint8_t app_btn_isFchPwrBtnNotifyEnabled(void);
 
+/**
+ *  @brief Disable power button timer
+ */
+void app_btn_timer_stop_ex(void);
+
+/**
+ *  @brief Enable power button timer
+ */
+void app_btn_timer_start_ex(void);
+
 #endif /* __PWRBTN_MGMT_H__ */

@@ -2,13 +2,13 @@
  * Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
  ******************************************************************************
  */
-#include <kernel.h>
+#include <zephyr/kernel.h>
 #include "mchp_uart.h"
 #include "soc.h"
 #include "f_bram.h"
 #include "gpio_ec.h"
 #include "board_config.h"
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 
 
 void md_uart_enable( uint8_t port, MD_UART_EM_BAUDRATE speed, MD_UART_EM_DATABITS dataBits, MD_UART_EM_STOPBITS stopBits, bool toSwapTxRx)

@@ -4,8 +4,8 @@
  */
 #include <mchp_sleep.h>
 #include <soc.h>
-#include <arch/arm/aarch32/cortex_m/cmsis.h>
-#include <drivers/interrupt_controller/intc_mchp_xec_ecia.h>
+#include <zephyr/arch/arm/aarch32/cortex_m/cmsis.h>
+#include <zephyr/drivers/interrupt_controller/intc_mchp_xec_ecia.h>
 static uintptr_t pcr_regbase = DT_REG_ADDR(DT_NODELABEL(pcr));
 static uintptr_t rtimer_regsbase = DT_REG_ADDR(DT_NODELABEL(rtimer));
 static uintptr_t htimer0_regsbase = DT_REG_ADDR(DT_NODELABEL(hibtimer0));

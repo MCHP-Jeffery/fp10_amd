@@ -8,10 +8,9 @@
 #include <stdbool.h>
 #include <errno.h>
 #include <assert.h>
-#include <device.h>
-#include <logging/log.h>
+#include <zephyr/device.h>
+#include <zephyr/logging/log.h>
 #include "board_config.h"
-#include <logging/log.h>
 #include <dev_utility.h>
 #include "i2c_hub.h"
 LOG_MODULE_REGISTER(pca9557, CONFIG_PCA9557_LOG_LEVEL);
@@ -21,7 +20,7 @@ LOG_MODULE_REGISTER(pca9557, CONFIG_PCA9557_LOG_LEVEL);
  */
 #define DEV_PCA9557_MAX_CHIP_NUM    8
 
-typedef struct {\
+typedef struct {
 	uint8_t slv;
     uint8_t i2cDev;
 
@@ -49,6 +48,12 @@ static DEV_PCA9557_SLV_PORT_MAP _s_slv2port[DEV_PCA9557_MAX_CHIP_NUM] = {
 	{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}
 };
 
+/**
+ * @brief Get PCA9557 configuration by slave address and I2C device
+ * @param slv I2C slave address
+ * @param i2cDev I2C device index
+ * @return Pointer to configuration structure, NULL if not found
+ */
 static DEV_PCA9557_SLV_PORT_MAP* _dev_pca9557_getCfg (uint8_t slv, uint8_t i2cDev)
 {
 	for (uint8_t i = 0; i < DEV_PCA9557_MAX_CHIP_NUM; i ++) {
@@ -61,6 +66,13 @@ static DEV_PCA9557_SLV_PORT_MAP* _dev_pca9557_getCfg (uint8_t slv, uint8_t i2cDe
 	return NULL;
 }
 
+/**
+ * @brief Calculate config and output register values based on pin masks
+ * @param outputMask Push-pull output pin mask
+ * @param openDrainMask Open-drain output pin mask
+ * @param outputValue Output value for pins
+ * @return Combined config (high byte) and output (low byte) values
+ */
 static uint16_t _dev_pca9557_makeup(uint8_t outputMask, uint8_t openDrainMask, uint8_t outputValue)
 {
 	if (outputMask & openDrainMask) {
@@ -84,6 +96,15 @@ static uint16_t _dev_pca9557_makeup(uint8_t outputMask, uint8_t openDrainMask, u
 #define DEV_PCA9557_REG_CONFIG   0x03    // 1 - input; 0 - output
 #define DEV_PCA9557_REG_INT_MASK 0x45    // 1 - interrupt is masked; 0 - interrupt is enabled
 
+/**
+ * @brief Access PCA9557 register via I2C with retry mechanism
+ * @param isRead True for read operation, false for write
+ * @param slv I2C slave address
+ * @param dev I2C device index
+ * @param reg Register address
+ * @param pByte Pointer to data byte
+ * @return 0 on success, non-zero on failure
+ */
 static uint32_t _pca9557_access(bool isRead, uint8_t slv, uint8_t dev, uint8_t reg, uint8_t * pByte)
 {
 	uint8_t retry = 3;
@@ -114,6 +135,14 @@ static uint32_t _pca9557_access(bool isRead, uint8_t slv, uint8_t dev, uint8_t r
 	return ret;
 }
 
+/**
+ * @brief Initialize PCA9557 IO expander device
+ * @param slv I2C slave address
+ * @param i2cDev I2C device index
+ * @param outputMask Push-pull output pin mask
+ * @param openDrainMask Open-drain output pin mask
+ * @param outputValue Initial output value
+ */
 void dev_pca9557_init( uint8_t slv, uint8_t i2cDev, uint8_t outputMask, uint8_t openDrainMask, uint8_t outputValue )
 {
 	DEV_PCA9557_SLV_PORT_MAP * pCfg = NULL;
@@ -164,6 +193,11 @@ void dev_pca9557_init( uint8_t slv, uint8_t i2cDev, uint8_t outputMask, uint8_t 
 	assert (0);
 }
 
+/**
+ * @brief Free PCA9557 device and reset configuration
+ * @param slv I2C slave address
+ * @param i2cDev I2C device index
+ */
 void dev_pca9557_free( uint8_t slv , uint8_t i2cDev )
 {
 	for (uint8_t i = 0; i < DEV_PCA9557_MAX_CHIP_NUM; i ++) {
@@ -189,6 +223,12 @@ void dev_pca9557_free( uint8_t slv , uint8_t i2cDev )
 	}
 }
 
+/**
+ * @brief Enable interrupt for specified pins
+ * @param slv I2C slave address
+ * @param i2cDev I2C device index
+ * @param mask Pin mask to enable interrupt
+ */
 void dev_pca9557_intEnable(uint8_t slv, uint8_t i2cDev, uint8_t mask)
 {
 	DEV_PCA9557_SLV_PORT_MAP* pCfg = _dev_pca9557_getCfg(slv, i2cDev);
@@ -203,6 +243,12 @@ void dev_pca9557_intEnable(uint8_t slv, uint8_t i2cDev, uint8_t mask)
 	}
 }
 
+/**
+ * @brief Mask interrupt for specified pins
+ * @param slv I2C slave address
+ * @param i2cDev I2C device index
+ * @param mask Pin mask to disable interrupt
+ */
 void dev_pca9557_intMask(uint8_t slv, uint8_t i2cDev, uint8_t mask)
 {
 	DEV_PCA9557_SLV_PORT_MAP* pCfg = _dev_pca9557_getCfg(slv, i2cDev);
@@ -217,6 +263,13 @@ void dev_pca9557_intMask(uint8_t slv, uint8_t i2cDev, uint8_t mask)
 	}
 }
 
+/**
+ * @brief Smart read that returns cached values for output pins
+ * @param slv I2C slave address
+ * @param i2cDev I2C device index
+ * @param mask Pin mask to read
+ * @return Pin values with output pins from cache
+ */
 uint8_t dev_pca9557_smartRead(uint8_t slv, uint8_t i2cDev, uint8_t mask)
 {
 	/*
@@ -248,6 +301,12 @@ uint8_t dev_pca9557_smartRead(uint8_t slv, uint8_t i2cDev, uint8_t mask)
 	}
 }
 
+/**
+ * @brief Read input register from PCA9557
+ * @param slv I2C slave address
+ * @param i2cDev I2C device index
+ * @return Input register value
+ */
 uint8_t dev_pca9557_getInput(uint8_t slv, uint8_t i2cDev)
 {
 	DEV_PCA9557_SLV_PORT_MAP* pCfg = _dev_pca9557_getCfg(slv, i2cDev);
@@ -264,6 +323,15 @@ uint8_t dev_pca9557_getInput(uint8_t slv, uint8_t i2cDev)
 	}
 }
 
+/**
+ * @brief Set a single bit configuration and value
+ * @param slv I2C slave address
+ * @param i2cDev I2C device index
+ * @param idx Bit index (0-7)
+ * @param isOutput True if push-pull output
+ * @param isOd True if open-drain output
+ * @param val Output value
+ */
 void dev_pca9557_setBit(uint8_t slv, uint8_t i2cDev, uint8_t idx, bool isOutput, bool isOd, bool val)
 {
 	uint8_t bitMask = 1 << idx;
@@ -307,6 +375,13 @@ void dev_pca9557_setBit(uint8_t slv, uint8_t i2cDev, uint8_t idx, bool isOutput,
 	k_mutex_unlock(&pCfg->opsLock);
 }
 
+/**
+ * @brief Set output values for multiple pins
+ * @param slv I2C slave address
+ * @param i2cDev I2C device index
+ * @param mask Pin mask to modify
+ * @param val Output values
+ */
 void dev_pca9557_setOutput(uint8_t slv, uint8_t i2cDev, uint8_t mask, uint8_t val)
 {
 	DEV_PCA9557_SLV_PORT_MAP* pCfg = _dev_pca9557_getCfg(slv, i2cDev);

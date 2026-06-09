@@ -6,7 +6,8 @@
 #ifndef AMD_CRB_DRIVERS_PD_H_
 #define AMD_CRB_DRIVERS_PD_H_
 
-#include <toolchain/gcc.h>
+#include <zephyr/toolchain/gcc.h>
+#include "board_config.h"
 
 /* Support 3 USBC ports */
 #ifndef PD_PORT_3_ENABLE
@@ -32,16 +33,42 @@
 #define TYPEC_PORT_0_IDX                     (0u)
 #define TYPEC_PORT_1_IDX                     (1u)
 #define TYPEC_PORT_2_IDX                     (2u)
+
+/*
+ * eSPI ACPI shared-memory size used by the UCSI mailbox check below. Resolve to
+ * the SoC's own Kconfig: Microchip XEC vs Nuvoton NPCX (both default 256). This
+ * keeps the MEC build from depending on the NPCX-specific Kconfig name.
+ */
+#ifdef CONFIG_SOC_FAMILY_MEC
+#define EC_ESPI_ACPI_SHM_SIZE   CONFIG_ESPI_XEC_PERIPHERAL_ACPI_SHD_MEM_SIZE
+#else
+#define EC_ESPI_ACPI_SHM_SIZE   CONFIG_ESPI_NPCX_PERIPHERAL_ACPI_SHD_MEM_SIZE
+#endif
+
+/* UCSI Revision upport is enabled. */
+#define UCSI_REV_1_x_ENABLE                  (1u)
+#if UCSI_REV_1_x_ENABLE
+BUILD_ASSERT((EC_ESPI_ACPI_SHM_SIZE==256),"eSPI MMIO length needs to be 256 bytes for UCSI 1.x");
+#define UCSI_REV_2_x_ENABLE                  (0u)
+#define UCSI_REV_3_x_ENABLE                  (0u)
+#else
+#define UCSI_REV_2_x_ENABLE                  (1u)
+#if UCSI_REV_2_x_ENABLE
+BUILD_ASSERT((EC_ESPI_ACPI_SHM_SIZE==1024),"eSPI MMIO length needs to be 1024 bytes for UCSI 2.x");
+#define UCSI_REV_3_x_ENABLE                  (0u)
+#else
+#define UCSI_REV_3_x_ENABLE                  (1u)
+BUILD_ASSERT((EC_ESPI_ACPI_SHM_SIZE==1024),"eSPI MMIO length needs to be 1024 bytes for UCSI 3.x");
+#endif  /* UCSI_REV_2_x_ENABLE */
+#endif  /* UCSI_REV_1_x_ENABLE */
+
     
 #if CONFIG_EC_UCSI_ENABLE
 /* Enable UCSI Alt mode commands */
 #define UCSI_ALT_MODE_ENABLED                (1u)
 
 /* Enable Start / Stop UCSI Command */
-#define ENABLE_ST_SP_UCSI_CMD                (1u)  
-
-/* UCSI Revision v1.1 support is enabled. */
-#define UCSI_REV_1_1_ENABLE                  (1u)    
+#define ENABLE_ST_SP_UCSI_CMD                (1u)
     
 /* Enable Set Power Level UCSI Command */    
 #define UCSI_SET_PWR_LEVEL_ENABLE            (1u)
@@ -279,9 +306,7 @@ typedef enum
     AM_EVT_CBL_NOT_SUPP_ALT_MODE,       /* Cable capabilities couldn't provide alternate mode hanling. */
     AM_EVT_NOT_SUPP_PARTNER_CAP,        /* device and UFP capabilities not consistent. */
     AM_EVT_DATA_EVT,                    /* Specific alternate mode event with data. */
-#if CONFIG_EC_UCSI_ENABLE
     AM_EVT_SUPP_ALT_MODE_CHNG,          /* Same functionality as ALT_MODE_SUPP; new one for UCSI */
-#endif /*CONFIG_EC_UCSI_ENABLE*/
 }alt_mode_app_evt_t;
 
 /* Enum of the PD port roles  */
@@ -337,7 +362,8 @@ typedef union
         uint32_t max_current                : 10;   /* Maximum current in 100mA units. */
         uint32_t voltage                    : 10;   /* Voltage in 50mV units. */
         uint32_t pk_current                 : 2;    /* Peak current. */
-        uint32_t reserved                   : 2;    /* Reserved field. */
+        uint32_t reserved                   : 1;    /* Reserved field. */
+        uint32_t epr_mode_cap               : 1;    /* EPR Mode capable. */
         uint32_t unchunk_sup                : 1;    /* Unchunked extended messages supported. */
         uint32_t dr_swap                    : 1;    /* Data Role Swap supported. */
         uint32_t usb_comm_cap               : 1;    /* USB communication capability. */
@@ -911,8 +937,11 @@ typedef struct
     bool alt_mode_enable;                       /* alt mode is enabled */
     bool usb4_entered;                          /* usb4 is entered */
     bool tbt3_entered;                          /* tbt3 is entered */
+    bool dp_entered;                            /* dp alt mode if entered */
     bool usb4_supp_vid;                         /* discover vid check if it support USB4 device mode */
     bool tbt3_supp_svid;                        /* discover vid check if it support TBT3 device mode */
+    uint16_t partner_vid;                       /* discover vid partner vendor id */
+    uint16_t partner_pid;                       /* discover vid partner product id */
 } dpm_status_t;
 
 /* Enum of the PD Request results. Enum fields map to the control
@@ -1005,6 +1034,7 @@ typedef struct
     uint8_t RR;
     uint8_t MM;
     uint8_t VVVV;
+    uint8_t EE;
 } PD_FW_VERSION;
 
 typedef  struct
@@ -1013,6 +1043,7 @@ typedef  struct
 	uint8_t RR;
 	uint8_t MM;
 	uint8_t VVVV;
+    uint8_t EE;
 	uint8_t Custom[4];
 	/* controller mode */
 	uint8_t mode[4];
@@ -1049,9 +1080,9 @@ const dpm_status_t* dpm_get_info(uint8_t port);
 /* set pd status */
 dpm_status_t* dpm_set_status(uint8_t port);
 /* get pd alt mode number */
-uint8_t get_alt_mode_numb(uint8_t port);
+uint8_t get_alt_mode_number(uint8_t port);
 /* set pd alt mode number */
-void set_alt_mode_numb(uint8_t port, uint8_t num);
+void set_alt_mode_number(uint8_t port, uint8_t num);
 /* set pd alt mode info */
 void set_alt_mode_info(uint8_t port, uint8_t index, uint16_t svid, uint32_t mode);
 /* get pd alt mode svid support */

@@ -62,8 +62,7 @@ bool app_acDcSwitchHandler(void)
 	/**
 	 * In order for accurate timer (if it has to switch).
 	 */
-	if ((DC_Time || AC_Time) && AcDcSwitchEnableFlag) {
-		 /* need to avoid enter the low priority task to save power consumption */
+	if (DC_Time && AC_Time && AcDcSwitchEnableFlag) {
 		slpAllowed = false;
 	}
 
@@ -88,9 +87,9 @@ bool app_acDcSwitchHandler(void)
 			g_bACDC_DCMode = 0;
 			g_bACDC_ACMode = 1;
 			g_bACDC_ACEvent = 1;                    /* switch to AC mode */
-			g_ui8AC_Time_cnt = AC_Time;
+			g_ui8AC_Time_cnt = AC_Time * 2;
 		}
-		g_ui8DC_Time_cnt = DC_Time;
+		g_ui8DC_Time_cnt = DC_Time * 2;
 	} else if((g_bACDC_ACMode) && (!g_bACDC_DCMode)) {
 		/**
 		 * AC mode --> DC mode
@@ -103,9 +102,9 @@ bool app_acDcSwitchHandler(void)
 			g_bACDC_DCMode = 1;
 			g_bACDC_ACMode = 0;
 			g_bACDC_DCEvent = 1;                    // switch to DC mode
-			g_ui8DC_Time_cnt = DC_Time;
+			g_ui8DC_Time_cnt = DC_Time * 2;
 		}
-		g_ui8AC_Time_cnt = AC_Time;
+		g_ui8AC_Time_cnt = AC_Time * 2;
 	}
 
 	/**
@@ -177,4 +176,3 @@ bool app_acDcSwitchHandler(void)
 	}
 	return slpAllowed;
 }
-

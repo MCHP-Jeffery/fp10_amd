@@ -5,7 +5,7 @@
 
 #include "f_bram.h"
 #include <assert.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 
 LOG_MODULE_REGISTER(f_bram, CONFIG_BRAM_LOG_LEVEL);
 
@@ -22,8 +22,12 @@ LOG_MODULE_REGISTER(f_bram, CONFIG_BRAM_LOG_LEVEL);
 // Split the 32 DWORD cells into 2 group to reduce conflict
 //static MD_MUTEX_RW_LOCK _s_rwLock0 = {0};  /* for even cells */
 //static MD_MUTEX_RW_LOCK _s_rwLock1 = {0};  /* for odd cells */
-
+#if CONFIG_SOC_SERIES_NPCX4
+static F_BRAM_SPACE * _s_bramPtr = ((F_BRAM_SPACE * )0x400AF000);
+#else
 static F_BRAM_SPACE * _s_bramPtr = ((F_BRAM_SPACE * )0x4000A800);
+#endif
+
 static uint8_t _s_pageSelector = 0;
 static uint32_t _s_bootReason = 0;
 
@@ -39,7 +43,11 @@ static uint32_t _s_bootReason = 0;
 void f_bram_setSig (uint32_t sig)
 {
 	LOGBRAM("set boot SIG = %c %c %c %c", (char)sig, (char)(sig >> 8), (char)(sig >> 16), (char)(sig >> 24));
-	_s_bramPtr->Comm.bramSig = sig;
+	//_s_bramPtr->Comm.bramSig = sig;
+	_s_bramPtr->u8Arr[0] = (char)sig;
+	_s_bramPtr->u8Arr[1] = (char)(sig >> 8);
+	_s_bramPtr->u8Arr[2] = (char)(sig >> 16);
+	_s_bramPtr->u8Arr[3] = (char)(sig >> 24);
 }
 
 /**
@@ -50,12 +58,14 @@ void f_bram_setSig (uint32_t sig)
  */
 void f_bram_onBootUp (void)
 {
-	_s_bootReason = _s_bramPtr->Comm.bramSig;
+	_s_bootReason = _s_bramPtr->u8Arr[0]|(_s_bramPtr->u8Arr[1]<<8)|(_s_bramPtr->u8Arr[2]<<16)|(_s_bramPtr->u8Arr[3]<<24);
 	LOGBRAM("OnBootup-SIG = %c %c %c %c", (char)_s_bootReason, (char)(_s_bootReason >> 8), (char)(_s_bootReason >> 16), (char)(_s_bootReason >> 24));
 
-	switch (_s_bramPtr->Comm.bramSig) {
+	switch (_s_bootReason) {
 		case F_BRAM_VCI_BOOT_SIGNATURE:        // fall-through
 		case F_BRAM_WDT_BOOT_SIGNATURE:
+		case F_BRAM_FLASH_BIOS_WDT_BOOT_SIGNATURE:
+		case F_BRAM_NV_OPTION_UPDATE_SIGNATURE:
 			/* dump BRAM */
 			break;
 		case F_BRAM_UNEXPECTED_BOOT_SIGNATURE: // fall-through
@@ -90,6 +100,19 @@ uint32_t f_bram_bootReason (void)
 }
 
 /**
+ * f_bram_bootReasonClear
+ *
+ * @note
+ *  clear boot reason.
+ */
+void f_bram_bootReasonClear (void)
+{
+	/* revert it to COLD_BOOT as default. */
+	_s_bootReason = F_BRAM_COLD_BOOT_SIGNATURE;
+}
+
+
+/**
  * f_bram_getRow
  *
  * @param [in]   r;   index offset 
@@ -108,7 +131,8 @@ uint32_t f_bram_getRow(uint8_t r)
 	int key = irq_lock();
 	uint32_t u32Ret;
 
-	u32Ret = _s_bramPtr->u32Arr[r];
+	//u32Ret = _s_bramPtr->u32Arr[r];
+	u32Ret =  _s_bramPtr->u8Arr[r*4]|(_s_bramPtr->u8Arr[r*4+1]<<8)|(_s_bramPtr->u8Arr[r*4+2]<<16)|(_s_bramPtr->u8Arr[r*4+3]<<24);
 	irq_unlock(key);
 
 	LOGBRAM("GetRow %2d - %08X", r, u32Ret);
@@ -138,10 +162,15 @@ void f_bram_setRow(uint8_t r, uint32_t u32Val, uint32_t u32Msk)
 
 	uint32_t u32tmp;
 
-	u32tmp = _s_bramPtr->u32Arr[r];
+//	u32tmp = _s_bramPtr->u32Arr[r];
+	u32tmp = _s_bramPtr->u8Arr[r*4]|(_s_bramPtr->u8Arr[r*4+1]<<8)|(_s_bramPtr->u8Arr[r*4+2]<<16)|(_s_bramPtr->u8Arr[r*4+3]<<24);
 	u32tmp &= ~u32Msk;
 	u32tmp |= (u32Val & u32Msk);
-	_s_bramPtr->u32Arr[r] = u32tmp;
+	_s_bramPtr->u8Arr[0] = (char)u32tmp;
+	_s_bramPtr->u8Arr[1] = (char)(u32tmp >> 8);
+	_s_bramPtr->u8Arr[2] = (char)(u32tmp >> 16);
+	_s_bramPtr->u8Arr[3] = (char)(u32tmp >> 24);
+	//_s_bramPtr->u32Arr[r] = u32tmp;
 
 	LOGBRAM("SetRow %2d - val %08X & msk %08X => %08X", r, u32Val, u32Msk, u32tmp);
 }
@@ -185,4 +214,3 @@ uint8_t f_bram_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
 
 	return 0;
 }
-

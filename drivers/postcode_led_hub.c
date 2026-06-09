@@ -9,8 +9,22 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-uint8_t _s_ledDevice;
+static uint8_t _s_ledDevice;
 
+/**
+ * @brief Get the current LED device type
+ * @return Current LED device identifier
+ */
+uint8_t postcode_get_led_device(void)
+{
+	return _s_ledDevice;
+}
+
+/**
+ * @brief Initialize the postcode LED hub with specified device and I2C port
+ * @param device LED device type (MAX695 or MPC)
+ * @param i2cPort I2C port number for communication
+ */
 void postcode_led_hub_Init(uint8_t device, uint8_t i2cPort)
 {
 	_s_ledDevice = device;
@@ -24,6 +38,9 @@ void postcode_led_hub_Init(uint8_t device, uint8_t i2cPort)
 	}
 }
 
+/**
+ * @brief Reset 32-bit LED display
+ */
 void postcode_led_hub_32bit_reset(void)
 {
 	if (_s_ledDevice == MAX695)
@@ -32,9 +49,13 @@ void postcode_led_hub_32bit_reset(void)
 	}
 	else if(_s_ledDevice == MPC) {
 		dev_mpc_32bit_reset();
+	} else {
 	}
 }
 
+/**
+ * @brief Set 32-bit LED display to decimal point only mode
+ */
 void postcode_led_hub_32bit_DPonly(void)
 {
 	if (_s_ledDevice == MAX695) {
@@ -45,6 +66,10 @@ void postcode_led_hub_32bit_DPonly(void)
 
 }
 
+/**
+ * @brief Turn on 32-bit LED display with specified brightness
+ * @param brightness Brightness level
+ */
 void postcode_led_hub_32bit_turnOn(uint8_t brightness)
 {
 	if (_s_ledDevice == MAX695) {
@@ -58,7 +83,10 @@ void postcode_led_hub_32bit_turnOn(uint8_t brightness)
 
 }
 
-void postcode_led_hub_32bit_turnOff()
+/**
+ * @brief Turn off 32-bit LED display
+ */
+void postcode_led_hub_32bit_turnOff(void)
 {
 	if (_s_ledDevice == MAX695) {
 		dev_max695x_32bit_turnOff();
@@ -70,6 +98,12 @@ void postcode_led_hub_32bit_turnOff()
 	}
 }
 
+/**
+ * @brief Display postcode on 32-bit LED display
+ * @param pc Postcode value to display
+ * @param dp Decimal point configuration
+ * @param limit Scan limit value
+ */
 void postcode_led_hub_32bit_postcode(uint32_t pc, uint8_t dp, uint8_t limit)
 {
 	if (_s_ledDevice == MAX695) {
@@ -112,6 +146,14 @@ void postcode_led_hub_32bit_DPs(uint8_t turnOnBits)
 	}
 }
 
+/**
+ * @brief Show raw data on LED display
+ * @param rawH High 32-bit raw data
+ * @param rawL Low 32-bit raw data
+ * @param dp Decimal point configuration
+ * @param limit Scan limit value
+ * @param forceWrite Force write even if data unchanged
+ */
 void postcode_led_hub_show(uint32_t rawH, uint32_t rawL, uint8_t dp, uint8_t limit, bool forceWrite)
 {
 	if (_s_ledDevice == MAX695) {
@@ -121,6 +163,11 @@ void postcode_led_hub_show(uint32_t rawH, uint32_t rawL, uint8_t dp, uint8_t lim
 	}
 }
 
+/**
+ * @brief Print formatted string to LED display
+ * @param format Format string
+ * @return true if print successful, false otherwise
+ */
 bool postcode_led_hub_print(const char * format, ...)
 {
   bool ret = false;
@@ -165,4 +212,3 @@ bool postcode_led_hub_get_sts(void)
 	}
   return ret;
 }
-

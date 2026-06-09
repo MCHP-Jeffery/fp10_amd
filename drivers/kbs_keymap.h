@@ -13,7 +13,9 @@
 
 #ifndef KBS_KEYMAP_H
 #define KBS_KEYMAP_H
-#include <zephyr.h>
+#include <zephyr/kernel.h>
+#include "board_config.h"
+#include "scicodes.h"
 
 /* Keymaps for generic key stations */
 #define KM_VOL_DN_KEY		24U

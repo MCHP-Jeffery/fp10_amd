@@ -7,14 +7,15 @@
 #include <errno.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "board_config.h"
 #include <dev_utility.h>
 #include "i2c_hub.h"
+#include "debug_info.h"
 LOG_MODULE_REGISTER(tmp432, CONFIG_TMP432_LOG_LEVEL);
 
 #ifndef TMP432_I2C_PORT
-#define TMP432_I2C_PORT I2C_7
+#define TMP432_I2C_PORT I2C_0
 #endif
 
 #ifndef TMP432_I2C_ADDRESS
@@ -23,6 +24,14 @@ LOG_MODULE_REGISTER(tmp432, CONFIG_TMP432_LOG_LEVEL);
 
 static bool g_isExtendedRangeEnabled = false;
 
+/**
+ * @brief Access TMP432 register via I2C with retry mechanism
+ * @param isRead true for read operation, false for write operation
+ * @param reg Register address to access
+ * @param pData Pointer to data buffer
+ * @param dataLen Length of data to read/write
+ * @return 0 on success, non-zero on failure
+ */
 uint32_t dev_tmp432_regAccess(bool isRead, uint8_t reg, void * pData, uint8_t dataLen)
 {
 	uint8_t retry = 3;
@@ -60,12 +69,18 @@ uint32_t dev_tmp432_regAccess(bool isRead, uint8_t reg, void * pData, uint8_t da
 				return ret;
 	}
 	if (!retry) {
+		info_value_increase(INFO_I2C_TMP432, 1);
 		LOG_ERR("[!!Fatal error!!] on %s TMP432x[%02X], ret %d", isRead ? "R" : "W", reg, ret);
 	}
 
 	return ret;
 }
 
+/**
+ * @brief Get integer part of temperature from TMP432 sensor
+ * @param s Sensor selector (local, remote1, or remote2)
+ * @return Temperature integer value, or DEV_TMP432_MAGIC_NUM on failure
+ */
 uint8_t dev_tmp432_getTempInt(DEV_TMP432_SENSOR_SELECTOR s)
 {
 	uint8_t ret = DEV_TMP432_MAGIC_NUM, Int; // 0xC8: magic number means the read to tmp432 was failed.
@@ -75,6 +90,11 @@ uint8_t dev_tmp432_getTempInt(DEV_TMP432_SENSOR_SELECTOR s)
 	return ret;
 }
 
+/**
+ * @brief Get decimal part of temperature from TMP432 sensor
+ * @param s Sensor selector (local, remote1, or remote2)
+ * @return Temperature decimal value, or DEV_TMP432_MAGIC_NUM on failure
+ */
 uint8_t dev_tmp432_getTempDec(DEV_TMP432_SENSOR_SELECTOR s)
 {
 	uint8_t ret = DEV_TMP432_MAGIC_NUM, Dec; // 0xC8: magic number means the read to tmp432 was failed.
@@ -84,6 +104,11 @@ uint8_t dev_tmp432_getTempDec(DEV_TMP432_SENSOR_SELECTOR s)
 	return ret;
 }
 
+/**
+ * @brief Read full temperature value from TMP432 sensor
+ * @param s Sensor selector (local, remote1, or remote2)
+ * @return 16-bit temperature value, or 0xFFFF on failure
+ */
 uint16_t dev_tmp432_readTemp(DEV_TMP432_SENSOR_SELECTOR s)
 {
 	uint16_t u16buf = 0;
@@ -111,6 +136,10 @@ uint16_t dev_tmp432_readTemp(DEV_TMP432_SENSOR_SELECTOR s)
 	return 0xFFFF;
 }
 
+/**
+ * @brief Enable extended temperature range mode (-55 to 150C)
+ * @return true on success, false on failure
+ */
 bool dev_tmp432_enableExtendedRange()
 {
 	uint8_t u8val;
@@ -125,6 +154,10 @@ bool dev_tmp432_enableExtendedRange()
 	return false;
 }
 
+/**
+ * @brief Disable extended temperature range mode (use 0 to 127C)
+ * @return true on success, false on failure
+ */
 bool dev_tmp432_disableExtendedRange()
 {
 	uint8_t u8val;
@@ -139,6 +172,11 @@ bool dev_tmp432_disableExtendedRange()
 	return false;
 }
 
+/**
+ * @brief Set resistance correction mode for TMP432
+ * @param toEnable true to enable resistance correction, false to disable
+ * @return true on success, false on failure
+ */
 bool dev_tmp432_setResistanceCorrection(bool toEnable)
 {
 	uint8_t u8Cfg2 = 0;
@@ -184,6 +222,11 @@ bool dev_tmp432_setResistanceCorrection(bool toEnable)
  * so as to avoid stack corruption.
  *
  * *******************************************/
+/**
+ * @brief Convert TMP432 raw temperature value to float
+ * @param u16Tmp432 Raw 16-bit temperature value from TMP432
+ * @return Temperature in degrees Celsius as float
+ */
 float dev_tmp432_convert2Flt(uint16_t u16Tmp432)
 {
 	float f = 123.456;
@@ -201,4 +244,3 @@ float dev_tmp432_convert2Flt(uint16_t u16Tmp432)
 
 	return f;
 }
-

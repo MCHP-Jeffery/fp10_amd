@@ -6,7 +6,7 @@
 #ifndef __F_ROMSIG_H__
 #define __F_ROMSIG_H__
 
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 
 #define F_ROMSIG_MAX_FIELDS  13
 

@@ -27,3 +27,10 @@ config POWER_MONITOR
 	default y
 	help
 	  ina219 current/power monitor.
+	  
+config UDC_UART
+	bool "ina219 current/power monitor"
+	depends on UDC_MANAGEMENT
+	default y
+	help
+	  ina219 current/power monitor.

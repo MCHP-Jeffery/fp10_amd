@@ -19,6 +19,10 @@
 #define USBC_TASK_NAME          "USBC"
 #define PSRC_TASK_NAME          "PWRSRC"
 
+#define TASK_STASTUS_BUSY		0
+#define TASK_STASTUS_BUSY_SHORT		BIT(1)
+#define TASK_STASTUS_SLEEP_READY	BIT(0)
+
 /**
  * @brief Set names for all tasks in the app.
  *
@@ -56,7 +60,10 @@ void suspend_tasks(const char *tagname);
 void resume_tasks(const char *tagname);
 
 bool all_tasks_sleep_ready(void);
-#ifdef CONFIG_UDC_MANAGEMENT
+
+void task_status_set(void *p, uint32_t value, uint32_t clr_set);
+
+#if CONFIG_UDC_MANAGEMENT
 /**
  * @brief start udctask in the app.
  *

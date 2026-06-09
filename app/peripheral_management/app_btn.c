@@ -4,11 +4,11 @@
  */
 
 #include <errno.h>
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <soc.h>
-#include <power/reboot.h>
-#include <logging/log.h>
+#include <zephyr/sys/reboot.h>
+#include <zephyr/logging/log.h>
 #include "gpio_ec.h"
 #include "app_acpi.h"
 #include "app_btn.h"
@@ -16,8 +16,12 @@
 #include "board_config.h"
 #include "app_pseq.h"
 #include "f_nv_options.h"
-
+#include "dbgLogFifo.h"
 #include "kbs_matrix.h"
+#if CONFIG_WIRELESS_MANAGEABILITY
+#include "app_manOs.h"
+#endif
+
 LOG_MODULE_REGISTER(periph, CONFIG_PERIPHERAL_LOG_LEVEL);
 
 /* ************************** *
@@ -30,6 +34,7 @@ LOG_MODULE_REGISTER(periph, CONFIG_PERIPHERAL_LOG_LEVEL);
 #define EC_WDT_RESET_COUNT_ON_PWRBTN_LOW   (16 * 1000) /* 16s */
 #define EC_DELAY_TO_SEND_PWRBTN            (6 * 1000)  /* 6s */
 #define EC_SLIDE_TO_SHUTDOWN               (2 * 1000)  /* 2s */
+#define EC_DELAY_FORCE_SHUTDOWN_EX         (10 * 1000)  /* 10s */
 
 /* ************************** *
  *     static valuable        *
@@ -46,6 +51,12 @@ static bool _s_hasPwrStOtherThanS0 = true;
 static uint8_t _s_notifyPwrBtn = 1;
 /* trigger slide shutdown */
 static bool _s_triggerSlideShutDown = false;
+static bool _s_triggerForceShutDown_ex = false;
+
+#if defined(BRD_MDS_DORNE)
+/* flag for kbc led for power status indicator */
+static bool _s_kbcLedIndicator_dis = false;
+#endif
 
 struct pwrbtn_handler {
 	sys_snode_t	node;
@@ -61,10 +72,11 @@ static bool pwr_btn_out_sts = true;
 static struct k_timer _s_fakeFchBtnClick;
 static void _fakeFchBtnClickTimerCallback(struct k_timer *timer);
 /* press power button timer */
-static struct k_timer _s_btnEcReset, _s_btnSlidShutDown, _s_btnForceShutDown;
+static struct k_timer _s_btnEcReset, _s_btnSlidShutDown, _s_btnForceShutDown, _s_btnForceShutDown_ex;
 static void _btnEcResetCallback(struct k_timer *timer);
 static void _btnSlidShutDownCallback(struct k_timer *timer);
 static void _btnForceShutDownCallback(struct k_timer *timer);
+static void _btnForceShutDownCallback_ex(struct k_timer *timer);
 
 /**
  * app_btn_maskFchPwrBtn
@@ -78,7 +90,7 @@ void app_btn_maskFchPwrBtn(void)
 }
 
 /**
- * app_btn_maskFchPwrBtn
+ * app_btn_unmaskFchPwrBtn
  *
  * @note
  *  clear fch power button mask
@@ -114,7 +126,8 @@ void app_btn_assertFchPwrBtn(void)
 	 * SBIOS set it as rising edge active.
 	 */
 	app_btn_unmaskFchPwrBtn();
-	gpio_write_pin(PM_PWRBTN, 1);
+	ASSERT_FCH_PWRBTN;
+	dbgLogFifo_printf("FBTN: ASSERT\n");
 }
 
 /**
@@ -125,7 +138,8 @@ void app_btn_assertFchPwrBtn(void)
  */
 void app_btn_deassertFchPwrBtn(void)
 {
-	gpio_write_pin(PM_PWRBTN, 0);
+	DEASSERT_FCH_PWRBTN;
+	dbgLogFifo_printf("FBTN: DEASSERT\n");
 }
 
 /**
@@ -172,6 +186,7 @@ void app_btn_triggerPwrBtn(uint8_t hold)
  */
 void app_btn_debouncerPwrBtn(uint8_t pwrbtn_evt)
 {
+	dbgLogFifo_printf("BTN: %d\n", pwrbtn_evt);
 	LOG_DBG("sys_evt=%d, sys_pwr_btn_sts=%d", pwrbtn_evt, pwr_btn_out_sts);
 
 	/* Current status should be different from last
@@ -203,14 +218,14 @@ void app_btn_debouncerPwrBtn(uint8_t pwrbtn_evt)
  */
 void app_btn_registerHandler(pwrbtn_handler_t handler)
 {
-	if (pwrbtn_handler_index < MAX_PWRBTN_HANDLERS - 1) {
+	if (pwrbtn_handler_index < MAX_PWRBTN_HANDLERS) {
 		pwrbtn_handlers[pwrbtn_handler_index].handler = handler;
 		pwrbtn_handler_index++;
 	}
 }
 
 /**
- * app_btn_registerHandler
+ * app_btn_init
  *
  * @return status < 0 is error
  *
@@ -225,10 +240,49 @@ int app_btn_init(void)
 	k_timer_init(&_s_btnEcReset, _btnEcResetCallback, NULL);
 	k_timer_init(&_s_btnSlidShutDown, _btnSlidShutDownCallback, NULL);
 	k_timer_init(&_s_btnForceShutDown, _btnForceShutDownCallback, NULL);
+	k_timer_init(&_s_btnForceShutDown_ex, _btnForceShutDownCallback_ex, NULL);
 
 	/* Register power button for debouncing */
-	return periph_register_debounce_handler(PWRBTN_EC_IN_N, app_btn_debouncerPwrBtn);
+	return periph_register_debounce_handler(HW_PWR_BTN_N, app_btn_debouncerPwrBtn);
+}
 
+/**
+ * app_btn_timer_stop_ex
+ *
+ * @note
+ *  Disable power button timer
+ */
+void app_btn_timer_stop_ex(void)
+{
+	if (_s_triggerForceShutDown_ex) {
+		/* make sure FCH GPIO0 is HIGH when EC_PWRBTN is HIGH for all case */
+		app_btn_deassertFchPwrBtn();
+
+		/* clear the long press status */
+		_s_u32ecRstCount = 0;
+
+		/* if no slide-to-shutdown, no pwrst change and the PWRBTN WR is enabeld, send a click */
+		if (!_s_hadsentSlideToShutdown && !_s_hasPwrStOtherThanS0 && g_slideToShutdownEnabled) {
+			app_btn_triggerPwrBtn(30);
+		}
+		_s_hadsentSlideToShutdown = false;
+		_s_triggerForceShutDown_ex = false;
+	}
+
+	k_timer_stop(&_s_btnEcReset);
+	k_timer_stop(&_s_btnForceShutDown_ex);
+}
+
+/**
+ * app_btn_timer_start_ex
+ *
+ * @note
+ *  Enable power button timer
+ */
+void app_btn_timer_start_ex(void)
+{
+	k_timer_start(&_s_btnEcReset, K_MSEC(EC_WDT_RESET_COUNT_ON_PWRBTN_LOW), K_NO_WAIT);
+	k_timer_start(&_s_btnForceShutDown_ex, K_MSEC(EC_DELAY_FORCE_SHUTDOWN_EX), K_NO_WAIT);
 }
 
 /**
@@ -280,13 +334,36 @@ void app_btn_assertCallback(void)
  */
 void app_btn_monitor (void)
 {
+	uint8_t state = app_pseq_systemState();
+
 	/* Set the "_s_hasPwrStOtherThanS0" based on power state */
-	if (app_pseq_systemState() != SYSTEM_S0_STATE) {
+	if (state != SYSTEM_S0_STATE) {
+#if defined(BRD_MDS_DORNE)
+		if (state == SYSTEM_S3_STATE) {
+			_s_kbcLedIndicator_dis = true;
+		} else if (_s_kbcLedIndicator_dis && state != SYSTEM_S0_R_STATE) {
+			_s_kbcLedIndicator_dis = false;
+		}
+#endif
 		_s_hasPwrStOtherThanS0 = true;
 		_s_u32inS0Counter = 0;
 	}
-	if (_s_hasPwrStOtherThanS0 && app_pseq_systemState() == SYSTEM_S0_STATE) {
+	if (_s_hasPwrStOtherThanS0 && state == SYSTEM_S0_STATE) {
 		_s_u32inS0Counter ++;
+
+#if defined(BRD_MDS_DORNE)
+		if (!_s_kbcLedIndicator_dis) {
+			if (_s_u32inS0Counter > 1000) {
+				gpio_write_pin(EC_CAP_LED, 0);
+				gpio_write_pin(EC_F4_LED, 0);
+				_s_kbcLedIndicator_dis = true;
+			} else {
+				gpio_write_pin(EC_CAP_LED, 1);
+				gpio_write_pin(EC_F4_LED, 1);
+			}
+		}
+#endif
+
 		if (_s_u32inS0Counter > 1900) {
 			_s_hasPwrStOtherThanS0 = false;
 		}
@@ -294,7 +371,7 @@ void app_btn_monitor (void)
 
 	if (_s_triggerSlideShutDown) {
 		_s_triggerSlideShutDown = false;
-#ifdef CONFIG_KSCAN
+#if CONFIG_KSCAN
 		/* Trigger the report for slid function win+F16 */
 		kbs_generate_key_win_slide();
 #endif
@@ -309,15 +386,10 @@ void app_btn_monitor (void)
  */
 void app_btn_ecReset(void)
 {
-	/* G3 system reset Bios ROM */
-	gpio_write_pin(EC_SLP_S5_N, 0);
-	gpio_write_pin(EC_SLP_S3_S0A3_N, 0);
-	gpio_write_pin(PM_RSMRST, 0);
-	k_busy_wait(10000);
-	gpio_write_pin(EC_18ALW_EN, 0);
-	k_busy_wait(10000);
-	gpio_write_pin(EC_ALW_EN, 0);
-	k_busy_wait(10000);
+	/* Disable i.8V ALW to reset Bios ROM */
+	gpio_write_pin(EC_1V8_S5_EN, 0);
+	k_busy_wait(1000 * USEC_PER_MSEC);
+	sys_reboot(SYS_REBOOT_COLD);
 }
 
 /**
@@ -368,4 +440,30 @@ static void _btnForceShutDownCallback(struct k_timer *timer)
 		app_btn_assertFchPwrBtn();
 		LOG_DBG("Passing through ... Set FCH PWR_BTNn_EC to 0");
 	}
+}
+
+/**
+ * _btnForceShutDownCallback_ex
+ *
+ * @note
+ *  timer callback
+ */
+static void _btnForceShutDownCallback_ex(struct k_timer *timer)
+{
+#if CONFIG_WIRELESS_MANAGEABILITY
+	/* app_manOs PwrBtn hook on falling edge */
+	app_manOs_PwrBtnHook();
+#endif
+	
+	if (g_slideToShutdownEnabled && false == _s_hadsentSlideToShutdown) {
+		_s_hadsentSlideToShutdown = true;
+		app_btn_slideHandler();
+	}
+	
+	if (g_slideToShutdownEnabled) {
+		app_btn_assertFchPwrBtn();
+		LOG_DBG("Passing through ... Set FCH PWR_BTNn_EC to 0");
+	}
+
+	_s_triggerForceShutDown_ex = true;
 }

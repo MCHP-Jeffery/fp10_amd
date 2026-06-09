@@ -2,13 +2,13 @@
  * Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
  ******************************************************************************
  */
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 #include "mchp_vci.h"
 #include "soc.h"
 #include "f_bram.h"
 #include "gpio_ec.h"
 #include "board_config.h"
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 LOG_MODULE_DECLARE(vci, CONFIG_PWRMGT_LOG_LEVEL);
 /* Set bits 0,1,2,3,4 and 5 to enable BGPO0, BGPO1 and BGPO2 */
 #define BGPO_EN_MASK	(0x3F)

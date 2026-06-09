@@ -18,9 +18,11 @@ rsource "app/udc/Kconfig"
 rsource "app/acpi/Kconfig"
 rsource "app/wireless_manageability/Kconfig"
 rsource "app/sfh/Kconfig"
+rsource "app/als/Kconfig"
 rsource "app/s0stest/Kconfig"
 rsource "app/fanctrl/Kconfig"
 rsource "app/ec_debug/Kconfig"
+rsource "app/Kconfig"
 
 menu "EC optional features"
 

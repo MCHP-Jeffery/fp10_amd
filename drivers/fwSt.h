@@ -6,7 +6,7 @@
 #ifndef __FWST_H__
 #define __FWST_H__
 
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 #include "amd_crb_drivers_pd.h"
 
 /* PDFW version for two chips */

@@ -3,16 +3,22 @@
  ******************************************************************************
  */
 
-#include <sys/crc.h>
-#include <power/reboot.h>
+#include <zephyr/sys/crc.h>
+#include <zephyr/sys/reboot.h>
 #include "f_nv_options.h"
+#include "amd_crb_drivers_spiFlash.h"
+
 #include "f_bram.h"
 #include "gpio_ec.h"
 #include "board_config.h"
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
+#if CONFIG_FAN_RPM_CONTROL
+#include "app_fanRpmCtrl.h"
+#endif
 
 LOG_MODULE_REGISTER(f_nv_options, CONFIG_NVOPTIONS_LOG_LEVEL);
 
+#define SELECT_USE_BID_ROM        0
 #ifndef LOG_NVRAM
 #define LOG_NVRAM                (1)
 #endif
@@ -23,23 +29,24 @@ LOG_MODULE_REGISTER(f_nv_options, CONFIG_NVOPTIONS_LOG_LEVEL);
 #define LOGNVRAM(frmt, ...)      while(0){}
 #endif
 
-static struct k_work_poll  f_nv_options_work;
-static struct k_poll_event f_nv_options_work_event;
-static struct k_poll_signal f_nv_options_work_signal;
+static struct k_work f_nv_options_work;
 
 /*
  * The runtime NV space copy is at BRAM
  */
+#if CONFIG_SOC_SERIES_NPCX4
+static unsigned int nv_ram[256];
+EC_NV_OPTIONS * g_ptrNvSpace = (EC_NV_OPTIONS *)(&nv_ram[4]);
+#else
 EC_NV_OPTIONS * g_ptrNvSpace = (EC_NV_OPTIONS *)(0x4000A800+0x10);
+#endif
 static uint8_t  _s_activeBlock   = 0; 
 static uint32_t _s_blkLocation[] = {0x0E00, 0x0F00}; // to adapt at minimum 4K-Byte ROM
 extern bool g_ecResetAfterSetOptions;
 
 
-
 #define NV_RAM_BLK_NUM               (sizeof(_s_blkLocation) / sizeof(uint32_t))
 #define FIELD_OFFSET(field)         ((uint32_t)&(((EC_NV_OPTIONS *)0)->f.field))
-
 
 uint8_t g_bytes256[256];  // for CRC8 table
 
@@ -65,12 +72,20 @@ uint8_t g_bytes256[256];  // for CRC8 table
 int f_nv_options_NvStorageAccess(bool isRead, uint16_t offset, void * pBuf, uint32_t len)
 {
 	int ret;
-    if (isRead) {
-    	ret = eeprom_read_block(offset,len,pBuf);
-    } else {
-    	ret = eeprom_write_block(offset, len, pBuf);
-    }
-    return ret;
+#if SELECT_USE_BID_ROM
+	if (isRead) {
+		ret = eeprom_read_block(offset,len,pBuf);
+	} else {
+		ret = eeprom_write_block(offset, len, pBuf);
+	}
+#else
+	if (isRead) {
+		ret = amd_crb_drivers_sFlash_int_read(offset,len,pBuf);
+	} else {
+		ret = amd_crb_flash_byte_write(offset, len, pBuf);
+	}
+#endif
+	return ret;
 }
 
 /**
@@ -84,7 +99,6 @@ int f_nv_options_NvStorageAccess(bool isRead, uint16_t offset, void * pBuf, uint
 static void _nvram_loadDefault (EC_NV_OPTIONS * buf)
 {
 	memset(buf, 0x00, sizeof(EC_NV_OPTIONS));
-
 	/*
 	 * for fixed fields
 	 */
@@ -102,7 +116,7 @@ static void _nvram_loadDefault (EC_NV_OPTIONS * buf)
 }
 
 /**
- * _nvram_loadDefault 
+ * _nvram_checkCrc 
  *
  * @param [in]   buf;     nvram check buf
  *
@@ -214,34 +228,30 @@ static bool _nvram_updateCrc (EC_NV_OPTIONS * buf)
 /**
  * _f_nv_options_eventCallback 
  *
+ * @param [in]   w;     work item pointer
+ *
  * @note
  *  nv option- event callback function
  */
 static void _f_nv_options_eventCallback (struct k_work *w)
 {
-	if (f_nv_options_work_signal.result) {
-		f_nv_options_save();
-	}
-	f_nv_options_work_event.state = K_POLL_STATE_NOT_READY;
-	f_nv_options_work_signal.signaled = 0;
-	k_work_poll_submit(
-		&f_nv_options_work,
-		&f_nv_options_work_event, 1,
-		K_FOREVER);
+	f_nv_options_save();
 }
 
 /**
  * f_sync_nvoption 
  *
+ * @param [in]   timer;     timer pointer
+ *
  * @note
- *  to trigger nv option save 
+ *  Timer callback to trigger nv option save 
  */
 static void f_sync_nvoption (struct k_timer *timer) 
 {
-	k_poll_signal_raise(&f_nv_options_work_signal, 1);
+	k_work_submit(&f_nv_options_work);
 }
 
-K_TIMER_DEFINE(nvoption_timer,f_sync_nvoption,NULL);
+K_TIMER_DEFINE(nvoption_timer, f_sync_nvoption, NULL);
 
 /**
  * f_nv_options_init
@@ -256,16 +266,8 @@ bool f_nv_options_init(void)
 {
 	LOG_DBG("f_nv_options_init");
 
-	k_poll_signal_init(&f_nv_options_work_signal);
-	k_poll_event_init(&f_nv_options_work_event,
-					  K_POLL_TYPE_SIGNAL,
-					  K_POLL_MODE_NOTIFY_ONLY,
-					  &f_nv_options_work_signal);
-	k_work_poll_init(&f_nv_options_work, _f_nv_options_eventCallback);
-	k_work_poll_submit(&f_nv_options_work,
-					   &f_nv_options_work_event, 1,
-					   K_FOREVER);
-	k_timer_start(&nvoption_timer,K_MSEC(1000),K_MSEC(1000));
+	k_work_init(&f_nv_options_work, _f_nv_options_eventCallback);
+	k_timer_start(&nvoption_timer, K_MSEC(2000), K_MSEC(2000));
 	return f_nv_options_load();
 }
 
@@ -311,7 +313,11 @@ bool f_nv_options_load(void)
 			 */
 			int ret = f_nv_options_NvStorageAccess(1, _s_blkLocation[blk], g_ptrNvSpace, NV_OPTIONS_SIZE);
 			if (ret != 0) {
+				#if SELECT_USE_BID_ROM
 				LOG_ERR("Read from eeprom failed");
+				#else
+				LOG_ERR("Read from flash failed");
+				#endif
 				}
 			/*
 			 * 2. check data integrity
@@ -320,7 +326,11 @@ bool f_nv_options_load(void)
 				_s_activeBlock = blk;
 				g_ptrNvSpace->f.hasUpdate = 0;	// ensure hasUpdate = 0
 				isSuccess = true;
+				#if SELECT_USE_BID_ROM
 				LOGNVRAM("Load options success from EEPROM 0x%04X", _s_blkLocation[blk]);
+				#else
+				LOGNVRAM("Load options success from Flash 0x%04X", _s_blkLocation[blk]);
+				#endif
 				break;
 			}
 		}
@@ -376,7 +386,11 @@ bool f_nv_options_save(void)
 	/* save block to EEPROM */
 	_nvram_updateCrc(g_ptrNvSpace);
 	int ret = f_nv_options_NvStorageAccess(0, _s_blkLocation[blk], g_ptrNvSpace, NV_OPTIONS_SIZE);
+	#if SELECT_USE_BID_ROM
 	LOGNVRAM("Save NV options to EEPROM 0x%04X, ret = %d", _s_blkLocation[blk], ret);
+	#else
+	LOGNVRAM("Save NV options to Flash 0x%04X, ret = %d", _s_blkLocation[blk], ret);
+	#endif
 	/* clear hasUpdate flag */
 	g_ptrNvSpace->f.hasUpdate = 0;
 
@@ -388,7 +402,11 @@ bool f_nv_options_save(void)
 		 * eraze block by clear its magic word
 		 */
 		ret = f_nv_options_NvStorageAccess(0, _s_blkLocation[blk] + FIELD_OFFSET(magic), &emptyWord, 4);
+		#if SELECT_USE_BID_ROM
 		LOGNVRAM("Clear NV block EEPROM 0x%04X, ret = %d", _s_blkLocation[blk], ret);
+		#else
+		LOGNVRAM("Clear NV block Flash 0x%04X, ret = %d", _s_blkLocation[blk], ret);
+		#endif
 	}
 
 	LOG_DBG("f_nv_options_save done");
@@ -397,16 +415,47 @@ bool f_nv_options_save(void)
 		g_ecResetAfterSetOptions = false;
 		
 		/* G3 system reset Bios ROM */
+#if CONFIG_FAN_RPM_CONTROL
+		app_fan_ctrl_sys_disable();
+#endif
+#if defined(BRD_MDS_DORNE) || defined(BRD_MDS_AERIS)
+		gpio_write_pin(EC_SLP_S5_N, 0);
+		k_busy_wait(20000);
+		gpio_write_pin(EC_SLP_S3_S0A3_N, 0);
+#else
 		gpio_write_pin(EC_SLP_S5_N, 0);
 		gpio_write_pin(EC_SLP_S3_S0A3_N, 0);
-		gpio_write_pin(PM_RSMRST, 0);
+#endif
+
+#ifdef EC_S0_LED
+		gpio_write_pin(EC_S0_LED, 0);
+#endif
+#ifdef ex_EP_SB_TSI_ESP32n_EC_SEL
+		ioexp_set(ex_EP_SB_TSI_ESP32n_EC_SEL, 0);
+#endif
+
+		gpio_write_pin(RSMRST_N, 0);
 		k_busy_wait(10000);
-		gpio_write_pin(EC_18ALW_EN, 0);
+#ifdef EC_USB32_RD_EN
+		gpio_write_pin(EC_USB32_RD_EN, 0);
+#endif
+#ifdef EC_USB32_RD_RST_N
+		gpio_write_pin(EC_USB32_RD_RST_N, 0);
+#endif
+#ifdef ex_EP_SENSOR_3V3_PWREN
+		ioexp_set(ex_EP_SENSOR_3V3_PWREN, 0);
+#endif
+
+		gpio_write_pin(EC_1V8_S5_EN, 0);
+
+		k_busy_wait(20000);
+
+		gpio_write_pin(EC_S5_PWREN, 0);
+
+		f_bram_setSig(F_BRAM_NV_OPTION_UPDATE_SIGNATURE);
 		k_busy_wait(10000);
-		gpio_write_pin(EC_ALW_EN, 0);
-		k_busy_wait(10000);
+		sys_reboot(SYS_REBOOT_COLD);
 	}
 
 	return true;
 }
-

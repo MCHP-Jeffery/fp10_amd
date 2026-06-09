@@ -4,9 +4,9 @@
  */
 
 #ifdef CONFIG_PINCTRL
-#include <drivers/pinctrl.h>
+#include <zephyr/drivers/pinctrl.h>
 #else
-#include <drivers/pinmux.h>
+#include <zephyr/drivers/pinmux.h>
 #endif
 #include "mchp_gpio_ctrl.h"
 

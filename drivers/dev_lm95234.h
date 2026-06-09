@@ -26,6 +26,7 @@
 #define LM95234_REG_MSK_TCRIT1	    (0xC)  /* TCRIT1 Mask Registers */
 #define LM95234_REG_MSK_TCRIT2	    (0xD)  /* TCRIT2 Mask Registers */
 #define LM95234_REG_MSK_TCRIT3	    (0xE)  /* TCRIT3 Mask Registers */
+#define LM95234_REG_MSK_TCRIT(x)	((x) + 0x0C)  /* TCRITx Mask Registers */
 #define LM95234_REG_1SHOT		    (0xF)  /*  write only */
 
 #define LM95234_REG_TEMPH(x)		((x) + 0x10) /* signed tempareture high byte */
@@ -37,6 +38,7 @@
 #define LM95234_REG_OFFSET(x)		((x) + 0x31) /* Remote only, compensation temperature */
 #define LM95234_REG_TCRIT1(x)		((x) + 0x40) /* Limit Registers */
 #define LM95234_REG_TCRIT2(x)		((x) + 0x49) /* Remote channel 1,2 */
+#define LM95234_REG_TCRIT(x)		((x) + 0x40) /* Remote channel x */
 #define LM95234_REG_TCRIT_HYST		(0x5a)
 
 #define NATSEMI_MAN_ID			    (0x01)
@@ -77,5 +79,29 @@ uint16_t dev_lm95234_read_temp(DEV_LM95234_SENSOR sensor, uint8_t port, uint8_t 
  * @param address Sensor slave address.
  */
 void dev_lm95234_init(uint8_t port, uint8_t address);
+
+/*****************************************************************************
+ * Function name:   dev_lm95234_thermaltrip_set
+ *                   
+ * Description:     Configure thermal trip point for LM95234
+ * @param           port - I2C port
+ * @param           address - I2C address
+ * @param           pin_mask - pin mask b0 for tcrit 1, b1 for tcrit 2, b2 for tcrit 3
+ * @param           temp_c - temperature in Celsius
+ * @return          NA
+ * @note    
+ *****************************************************************************/
+ void dev_lm95234_thermaltrip_set(uint8_t port, uint8_t address, uint8_t pin_mask, uint8_t temp_c);
+
+ /*****************************************************************************
+ * Function name:   dev_lm95234_thermaltrip_status_get
+ *                   
+ * Description:     Get thermal trip status for LM95234
+ * @param           port - I2C port
+ * @param           address - I2C address
+ * @param           sensor - sensor index b0 for local sensor, b1 for remote 1 sensor, b2 for remote 2 sensor, b3 for remote 3 sensor, b4 for remote 4 sensor
+ * @return          pin mask 0 for tcrit pin 1, 1 for tcrit pin 2, 2 for tcrit pin 3
+ *****************************************************************************/
+uint8_t dev_lm95234_thermaltrip_status_get(uint8_t port, uint8_t address, uint8_t *sensor);
 
 #endif

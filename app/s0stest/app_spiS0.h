@@ -6,10 +6,9 @@
 #define __APP_SPIS0_H__
 
 #include <errno.h>
-#include <kernel.h>
-#include <zephyr.h>
-#include <device.h>
-#include <logging/log.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/logging/log.h>
 #include <assert.h>
 
 /* APP SPI S0 init */

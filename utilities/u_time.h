@@ -6,7 +6,7 @@
 #ifndef __U_TIME_H__
 #define __U_TIME_H__
 
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 
 #define UNIX_EPOCH_YEAR       1970
 #define THE_LEAP_MONTH        2

@@ -1,3 +1,5 @@
+# Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
+
 target_sources_ifdef(CONFIG_REBOOT_SHELL app
       PRIVATE    
       ${CMAKE_CURRENT_LIST_DIR}/reboot_service.c

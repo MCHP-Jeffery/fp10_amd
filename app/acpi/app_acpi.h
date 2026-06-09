@@ -7,10 +7,9 @@
 #define __APP_ACPI_H__
 
 #include <errno.h>
-#include <kernel.h>
-#include <zephyr.h>
-#include <device.h>
-#include <logging/log.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/logging/log.h>
 #include <assert.h>
 #include "acpiplanes.h"
 #include "scicodes.h"
@@ -59,11 +58,27 @@
 #define ACPI_BATTERY_ALERT                   (ACPI_BATTERY_BASE + 0x1F)
 #define ACPI_BIOS_HOOK_SPACE                 (0xF0) /* 0xF0 ~ 0xF1 bios hook */
 #define ACPI_THERMAL                         (0xF2) /* 0xF2 ~ 0xFB thermal zone */
+#define ACPI_LIGHT_SENSOR_LUX                (0xFC) /* 0xFC ~ 0xFD light sensor lux */
 #define ACPI_USB_HOST_STATUS                 (0xFE) /* 0xFE USB host status: ready, RMB A0/B0 */
+#define ACPI_SWITCH_BASE5                    (0xFF)
 
-/*
- * uPEP hook id is updated at
- *   https://docs.microsoft.com/en-us/windows-hardware/design/device-experiences/modern-standby-firmware-notifications
+typedef enum {
+	PMF_NUKNOW = 0,
+	PMF_BOOT,
+	PMF_UNLOAD,
+	PMF_SUSPEND,
+	PMF_RESUME
+} PMF_STATUS;
+
+/**
+ * Definitions for VW MMIO tunnel status
+ */
+#define ACPI_VW_MMIO_SUCCESS                 (0xAC)
+#define ACPI_VW_MMIO_ERROR                   (0xE2)
+#define ACPI_VW_MMIO_ONGOING                 (0xCC)
+
+ /**
+ * Definitions for uPEP hook id
  */
 #define MS_uPEP_HOOK_DISPLAY_OFF   (3)
 #define MS_uPEP_HOOK_DISPLAY_ON    (4)
@@ -88,7 +103,11 @@ void ACPI_EnableHostNotify(void);
 void ACPI_DisableHostNotify(void);
 uint8_t ACPI_isHostNotifyDisable(void);
 void ACPI_PMIC_TunnelProc (void);
+uint8_t ACPI_VW_MMIO_Handler(uint8_t isRead, uint8_t ui8Idx, uint8_t *pui8Data);
+void ACPI_VW_MMIO_TunnelProc(void);
 void ACPI_ClearQueuedEvts (void);
+void ACPI_pmfHeartBeatStop(void);
+void ACPI_pmfHeartBeatRefresh(void);
 
 extern uint8_t g_slideToShutdownEnabled;
 

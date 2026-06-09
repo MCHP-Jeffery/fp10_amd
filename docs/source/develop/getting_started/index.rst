@@ -1,27 +1,6 @@
 .. _getting_started:
 
 Getting Started Guide
-#####################
-
-Setup Development Environment
-*****************************
-
-https://docs.zephyrproject.org/2.7.0/getting_started/index.html
-
-Please make sure Zephyr version you choose is v2.7.0.
-Below is based on Ubuntu OS or Ubuntu terminal on WSL. 
-You can select operating system you are using to setup Zephyr environment.
-
-.. figure:: img/zephyr-version2.7.0.png
-   :width: 200px
-   :name: zephur-version
-
-   Zephyr v2.7.0
-
-.. _host_setup:
-
-.. rst-class:: numbered-step
-
 Install Ubuntu Terminal on Windows
 **********************************
 
@@ -58,9 +37,6 @@ Suppose you have set up Git and Repo on Cygwin before. Copy .ssh from cygwin to 
    :name: ubuntu-wsl-directory
    
    Ubutntu WSL Directory
-
-If you have not set up Gerrit SSH, please refer to
-https://confluence.amd.com/pages/viewpage.action?spaceKey=BIOSC&title=Git-01+Install+Git+and+Repo
 
 Change File Permissions and test configuration
 
@@ -169,10 +145,6 @@ It should not have any warning or error message when you install SDK.
 
 .. note:: It should not have any warning or error message when you install SDK.
 
-Get AMD Zephyr EC Code
-**********************
-
-http://gerrit-git.amd.com/admin/repos/BIOS/ec/Client/Components/EC/ZephyrEC
 
 .. code-block:: none
 
@@ -201,28 +173,15 @@ Zephyr's scripts/requirements.txt file declares additional Python dependencies. 
 Building and Flashing
 *********************
 
-Set zephyr environment variables.
-
-   .. code-block:: bash
-
-      cd ecfwwork/zephyr_fork    
-      source zephyr-env.sh
-
-Build EC FW
-
-   .. code-block:: bash
-
-      cd ecfw-zephyr    
-      west build -c -p auto -b mec1701_rmb
-
 Build EC FW by Select Options
 
    .. code-block:: bash
-
-      cd ecfw-zephyr    
+      choose your project boards
+      for example if want to build nnpcx4mnx_mdsplum, please follow below options：
+      cd ecfw-zephyr\boards\nuvoton\npcx4mnx_mdsplum   
       ./zephyrbuild.sh
 
-   .. figure:: img/select-option.png
+   .. figure:: img/build-option.png
       :width: 600px
       :name: ec-select-option
    
@@ -230,9 +189,18 @@ Build EC FW by Select Options
 
 Flash EC-FW
 
-   After generating zephyr.bin, proceed to use the microchip tool mec2016_spi_gen_lxr_x64 (for MEC1701) 
-   and mec172x_spi_gen_lin_x86_64 (for MEC172X) in order to create the final binary. 
-   This binary is what you need to flash in your spi nor. MEC1701/MEC172X loads its firmware from external flash after POR. 
-   On AMD CRB, the EC-FW is included in System BIOS SPI ROM. Copy the final binary to the BIOS binary file’s specific region. 
-   After inserting AC, MEC1701/MEC172X would start to load EC firmware.
+After generating ec_external.bin and ec_internal.bin, base on EC run mode if we choose EC run external flash we choose ec_external.bin, prepare DediProg FlashEC_x81000.bat to flash this binary.
 
+FlashEC_x81000.bat
+
+   .. code-block:: bash
+
+      @echo off
+      set SPI_PATH="C:\Program Files (x86)\DediProg\SF Programmer"
+      set SPI_TOOL=dpcmd.exe
+
+      echo SPI TOOL: %SPI_PATH%\%SPI_TOOL%
+
+      %SPI_PATH%\%SPI_TOOL% -u %1 --type W25Q256JW --addr 0x81000 -v
+
+      pause

@@ -4,10 +4,10 @@
  */
 
 #include <errno.h>
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <soc.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "pwrseq_timeouts.h"
 #include "softstrap.h"
 LOG_MODULE_DECLARE(ecfw, CONFIG_EC_LOG_LEVEL);
@@ -69,7 +69,12 @@ __in_section(softstrap, static, var) const struct softstrap_layout strp_reg = {
 	},
 };
 
-/* Example of strap validation */
+/**
+ * @brief Validate softstrap timeout configuration
+ *
+ * Performs validation of timeout parameters from softstrap region
+ * and logs debug information about the configuration.
+ */
 static void strap_validate_timeouts(void)
 {
 	const struct softstrap_header *soft_header = &strp_reg.header;
@@ -95,6 +100,12 @@ static void strap_validate_timeouts(void)
 		TIMEOUT_TO_US(strps->timeouts.plt_rst));
 }
 
+/**
+ * @brief Initialize softstrap module
+ *
+ * Logs debug information about softstrap structure sizes and
+ * version information, then validates timeout configuration.
+ */
 void strap_init(void)
 {
 	const struct softstrap_header *soft_header = &strp_reg.header;
@@ -120,6 +131,11 @@ void strap_init(void)
 	strap_validate_timeouts();
 }
 
+/**
+ * @brief Get pointer to softstrap region
+ *
+ * @return Pointer to the softstrap region configuration
+ */
 const struct softstrap_region *sw_strps(void)
 {
 	return &strp_reg.straps;

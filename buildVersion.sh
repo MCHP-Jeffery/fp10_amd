@@ -32,7 +32,7 @@ else
 fi
 
 
-cd ecfw-zephyr/boards/microchip/$1/source > /dev/null
+cd ecfw-zephyr/boards/$1/source > /dev/null
 
 cat ec_version.h | awk '
 	{

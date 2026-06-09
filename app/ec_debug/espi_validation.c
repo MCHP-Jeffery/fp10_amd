@@ -4,24 +4,31 @@
  */
 
 #include "ec_debug.h"
-#include "sram.h"
+// #include "sram.h"
 #include "acpiplanes.h"
-#include "f_nv_options.h"
-#include <dev_utility.h>
-#include <drivers/espi.h>
 #include "espi_hub.h"
 #include "espioob_mngr.h"
+#include "f_nv_options.h"
 
+#include <zephyr/drivers/espi.h>
+
+#include <dev_utility.h>
+#include <soc.h>
 LOG_MODULE_REGISTER(ecdbgi, CONFIG_ECDBGI_LOG_LEVEL);
 
 #define DT_DRV_COMPAT				microchip_xec_espi_v2
 #define VW_BANK_BASE				DT_INST_REG_ADDR_BY_NAME(0, vw)
-#define ESPI_DEV					DT_LABEL(DT_NODELABEL(espi0))
+#define ESPI_DEV				DT_NODELABEL(espi0)
 
 static const struct device *espi_dev;
-static uintptr_t espi_iom_regsbase = DT_REG_ADDR(DT_NODELABEL(espi0));
+static uintptr_t espi_regsbase = DT_REG_ADDR(DT_NODELABEL(espi0));
 
-__attribute__ ((aligned(256))) volatile uint8_t _s_eSpiSramBuf[256];
+extern void npcx_host_init_shaw4_test_ram_base(uint32_t base);
+extern int espi_npcx_bm_read(const struct device *dev,
+			       struct espi_bm_packet *pckt, bool is64bit);
+extern int espi_npcx_bm_write(const struct device *dev,
+			       struct espi_bm_packet *pckt, bool is64bit);
+extern uint8_t _s_eSpiSramBuf[256];
 
 #if CONFIG_ECDBGI_ESPI_PC_BUS_MASTER_TEST
 #define APP_ESPI_PC_BM_BUFFER_SIZE      (80)
@@ -66,19 +73,19 @@ static APP_ESPI_PC_BM_CTRL _s_pcBmCtrl[2];
  * [skip: 1] - BM1_BUSY
  * [0] - BM1_TRANSFER_DONE
  */
-#define APP_ESPI_BM_STATUS_ERROR_MASK      (c16bit(0000,1011,1111,1100))
-#define APP_ESPI_BM_STATUS_TRANSFER_DONE   (0x00000001)
-#define APP_ESPI_BM_ERR_NotInit            (0x01ul << 12)
-#define APP_ESPI_BM_ERR_IncorrectLength    (0x02ul << 12)
-#define APP_ESPI_BM_ERR_IncorrectHostAddr  (0x03ul << 12)
-#define APP_ESPI_BM_ERR_IncorrectInnerAddr (0x04ul << 12)
-#define APP_ESPI_BM_ERR_unsupportedChannel (0x05ul << 12)
-#define APP_ESPI_BM_ERR_BmIsNotEnabled     (0x0Ful << 12)
-#define APP_ESPI_BM_isTimeOut(x)    ((x) & APP_ESPI_BM_STATUS_TIMEOUT)
-#define APP_ESPI_BM_isBusErr(x)     ((x) & (APP_ESPI_BM_STATUS_ERROR_MASK | 0xF000))
-#define APP_ESPI_BM_isSuccess(x)    ((x) == APP_ESPI_BM_STATUS_TRANSFER_DONE)
+// #define APP_ESPI_BM_STATUS_ERROR_MASK      (c16bit(0000,1011,1111,1100))
+// #define APP_ESPI_BM_STATUS_TRANSFER_DONE   (0x00000001)
+// #define APP_ESPI_BM_ERR_NotInit            (0x01ul << 12)
+// #define APP_ESPI_BM_ERR_IncorrectLength    (0x02ul << 12)
+// #define APP_ESPI_BM_ERR_IncorrectHostAddr  (0x03ul << 12)
+// #define APP_ESPI_BM_ERR_IncorrectInnerAddr (0x04ul << 12)
+// #define APP_ESPI_BM_ERR_unsupportedChannel (0x05ul << 12)
+// #define APP_ESPI_BM_ERR_BmIsNotEnabled     (0x0Ful << 12)
+// #define APP_ESPI_BM_isTimeOut(x)    ((x) & APP_ESPI_BM_STATUS_TIMEOUT)
+// #define APP_ESPI_BM_isBusErr(x)     ((x) & (APP_ESPI_BM_STATUS_ERROR_MASK | 0xF000))
+// #define APP_ESPI_BM_isSuccess(x)    ((x) == APP_ESPI_BM_STATUS_TRANSFER_DONE)
 
-#define     espi_PcMasteringEnable          (regs->PCSTS & cbit(27))
+// #define     espi_PcMasteringEnable          (regs->PCSTS & cbit(27))
 
 K_TIMER_DEFINE(bmTimer, NULL, NULL);
 #endif /* CONFIG_ECDBGI_ESPI_PC_BUS_MASTER_TEST */
@@ -118,7 +125,7 @@ __attribute__ ((aligned(4))) static uint8_t _s_oobRx[APP_ESPI_OOB_MASTER_MAX_PKG
 __attribute__ ((aligned(4))) static uint8_t _s_oobTx[APP_ESPI_OOB_SLAVE_MAX_PKG_SIZE];
 
 #define APP_ESPI_OOB_TX_TIMEOUT_FLAG      (0x80000000)
-#define APP_ESPI_OOB_isChEnabled          (regs->OOBTXSTS & cbit(9))   // bit9 - OOB_CHANNEL_ENABLED_IMAGE
+#define APP_ESPI_OOB_isChEnabled          (regs->ESPICFG & BIT(NPCX_ESPICFG_OOBCHANEN))   // bit2 - OOB_CHANNEL_ENABLED
 
 #pragma pack(push,1)
 typedef union {
@@ -173,9 +180,8 @@ static uint8_t _s_incomingTag = 0;
 static APP_ESPI_OOB_TEST_CTRL _s_oobTestCtrl;
 #endif /* CONFIG_ECDBGI_ESPI_OOB_TEST */
 
-static struct k_work_poll espiTest_work;
-static struct k_poll_event espiTest_work_event;
-static struct k_poll_signal espiTest_work_signal;
+static struct k_work espiTest_work;
+static volatile int espiTest_event;
 
 /*
  * Bus master test proc
@@ -211,6 +217,9 @@ static void (*_ch_wdt_callback[2]) (void) = {
 };
 #endif
 
+/**
+ * @brief Initialize bus master for eSPI peripheral channel
+ */
 void app_espi_p_bmInit(void)
 {
 	if (_s_bmInitFlag)
@@ -231,10 +240,10 @@ void app_espi_p_bmInit(void)
 	}
 #endif
 }
-
+#if 0
 uint32_t app_espi_p_bmAccess(uint32_t ch, bool isRead, bool is64bitAddressing, uint32_t hostaddr_h, uint32_t hostaddr_l, uint32_t ecaddr, uint32_t len)
 {
-	struct espi_iom_regs *regs = (struct espi_iom_regs *)espi_iom_regsbase;
+	struct espi_iom_regs *regs = (struct espi_iom_regs *)espi_regsbase;
 
 	/*
 	 * check init flag
@@ -386,7 +395,7 @@ uint32_t app_espi_p_bmAccess(uint32_t ch, bool isRead, bool is64bitAddressing, u
 		md_ipc_waitSem(&_s_chStSem[ch]);
 
 		_s_bmStatus[ch] &= 0xFFFF0000; /* so as to retrieve TIMEOUT bit */
-		_s_bmStatus[ch] |= ((regs->BM_STATUS & stChk) >> (16 * ch)) & 0x0000FFFF);
+		_s_bmStatus[ch] |= (((regs->BM_STATUS & stChk) >> (16 * ch)) & 0x0000FFFF);
 	} while (!_s_bmStatus[ch]);
 
 	/* Disable INTR */
@@ -445,6 +454,7 @@ uint32_t app_espi_p_bmAccess(uint32_t ch, bool isRead, bool is64bitAddressing, u
 	k_mutex_unlock(&_s_chLock[ch]);
 	return _s_bmStatus[ch];
 }
+#endif
 #endif /* CONFIG_ECDBGI_ESPI_PC_BUS_MASTER_TEST */
 
 #if CONFIG_ECDBGI_ESPI_FA_TEST
@@ -464,6 +474,8 @@ static void _fa_doneCallback (uint8_t tag, uint32_t status)
 	app_espi_fa_clear();
 }
 #endif
+
+#define ESPI_FLASH_ERASE_DUMMY		0x01ul
 
 /**
  * @brief trigger flash access channel test
@@ -504,7 +516,7 @@ void app_espi_fa_testTrigger(uint8_t ops)
 		case 2: case 3: /* erase */
 			pckt.buf = NULL;
 			pckt.flash_addr = _s_faCtrl.f.flashAddr;
-			pckt.len = 0;
+			pckt.len = ESPI_FLASH_ERASE_DUMMY;
 			ret = espi_flash_erase(espi_dev, &pckt);
 			break;
 		default:
@@ -518,7 +530,7 @@ void app_espi_fa_testTrigger(uint8_t ops)
 }
 #endif /* CONFIG_ECDBGI_ESPI_FA_TEST */
 
-#ifdef CONFIG_ESPI_OOB_CHANNEL
+#if CONFIG_ESPI_OOB_CHANNEL
 /**
  * @brief callback in oob reset or init
  */
@@ -572,6 +584,13 @@ void app_espi_oob_registerPkgHandler(ESPI_OOB_PKG_HANDLER pPkgHandler)
 	_s_pkgHandler = pPkgHandler;
 }
 
+/**
+ * @brief Hook function for eSPI OOB test buffer processing
+ *
+ * @param     rx_tag:     Received tag
+ * @param     length:     Data length
+ * @param     rx:         Pointer to received OOB packet
+ */
 void hook_espi_oob_test_buffer(uint8_t rx_tag, uint16_t length, struct espi_oob_packet *rx)
 {
 	// Copy RX buffer to _s_oobRx, so that user can check data in EC ram
@@ -614,11 +633,11 @@ void hook_espi_oob_test_buffer(uint8_t rx_tag, uint16_t length, struct espi_oob_
 void app_espi_oob_testTrigger(void)
 {
 	uint32_t outgoingTag = 0;
-	struct espi_iom_regs *regs = (struct espi_iom_regs *)espi_iom_regsbase;
+	struct espi_reg *regs = (struct espi_reg *)espi_regsbase;
 	struct espi_oob_packet pckt;
 	int ret = 0;
 
-	_s_oobTestCtrl.f.RxHwStatus = (uint16_t)regs->OOBRXSTS; // HwStatus may be altered by the ISR
+	// _s_oobTestCtrl.f.RxHwStatus = (uint16_t)regs->OOBRXSTS; // HwStatus may be altered by the ISR
 
 	/*
 	 * User test has triggered
@@ -646,13 +665,9 @@ void app_espi_oob_testTrigger(void)
 //		LOG_DBG("  TxBuf: %s", LOG_BUF);
 //#endif
 
-		int key = irq_lock();
-		regs->OOBTXC &= 0xFFFFF0FF;
-		regs->OOBTXC |= ((outgoingTag << 8) & 0x00000F00);
-		irq_unlock(key);
-
 		pckt.buf = _s_oobTx;
 		pckt.len = _s_msgTxLen;
+		pckt.tag = outgoingTag;
 
 		ret = oob_test_send_async(&pckt, NULL);
 		if (!ret) {
@@ -664,17 +679,19 @@ void app_espi_oob_testTrigger(void)
 			_s_oobTestCtrl.f.TxStatus = ret;
 		}
 
-		_s_oobTestCtrl.f.TxHwStatus = (uint16_t)regs->OOBTXSTS; // HwStatus may be altered by the ISR
+		// _s_oobTestCtrl.f.TxHwStatus = (uint16_t)regs->OOBTXSTS; // HwStatus may be altered by the ISR
 	}
 }
 #endif /* end of #if CONFIG_ESPI_OOB_CHANNEL */
 
 /**
  * @brief event to trigger espi test
+ *
+ * @param     w:    work item pointer
  */
 void _eSpiTestEvent(struct k_work *w)
 {
-	int evt = espiTest_work_signal.result;
+	int evt = espiTest_event;
 
 	switch (evt) {
 #if CONFIG_ECDBGI_ESPI_PC_BUS_MASTER_TEST
@@ -689,11 +706,29 @@ void _eSpiTestEvent(struct k_work *w)
 				uint32_t hostMemAddrHigh = _s_pcBmCtrl[i].hostAddrHigh;
 				uint32_t hostMemAddrLow  = _s_pcBmCtrl[i].hostAddrLow;
 
-				uint32_t ret = app_espi_p_bmAccess(i, isRead, _s_pcBmCtrl[i].use64bitAddr ? true : false, hostMemAddrHigh, hostMemAddrLow, (uint32_t)&_s_eSpiSramBuf[0x10 + (0x80 * i)], length);
-
-				_s_pcBmCtrl[i].testStatus = APP_ESPI_BM_isSuccess(ret) ? 0x61 : 0x60;
+				uint32_t ret = 0;
+				struct espi_bm_packet pckt;
+				if (isRead) {
+					pckt.buf = (uint8_t *)&_s_eSpiSramBuf[0x10 + (0x80 * i)];
+					pckt.mem_addr = ((uint64_t)hostMemAddrHigh << 32) + hostMemAddrLow;
+					pckt.len = length;
+					ret = espi_npcx_bm_read(
+							espi_dev, 
+							&pckt,
+							_s_pcBmCtrl[i].use64bitAddr ? true : false);
+				} else {
+					pckt.buf = (uint8_t *)&_s_eSpiSramBuf[0x10 + (0x80 * i)];
+					pckt.mem_addr = ((uint64_t)hostMemAddrHigh << 32) + hostMemAddrLow;
+					pckt.len = length;
+					ret = espi_npcx_bm_write(
+							espi_dev, 
+							&pckt,
+							_s_pcBmCtrl[i].use64bitAddr ? true : false);
+				}
+				_s_pcBmCtrl[i].testStatus = (ret == 0) ? 0x61 : 0x60;
 				_s_pcBmCtrl[i].BmHwStatus = ret;
-				LOG_DBG("eSpiBusMaster ch%d run %s", i, APP_ESPI_BM_isSuccess(ret) ? "Success" : "Fail");
+				LOG_DBG("eSpiBusMaster ch%d run %s", i,
+					(ret == 0) ? "Success" : "Fail");
 			}
 		}
 		break;
@@ -712,13 +747,6 @@ void _eSpiTestEvent(struct k_work *w)
 	default:
 		break;
 	}
-
-	espiTest_work_event.state = K_POLL_STATE_NOT_READY;
-	espiTest_work_signal.signaled = 0;
-	k_work_poll_submit(
-		&espiTest_work,
-		&espiTest_work_event, 1,
-		K_FOREVER);
 }
 
 /**
@@ -726,9 +754,9 @@ void _eSpiTestEvent(struct k_work *w)
  */
 void espi_validation_init(void)
 {
-	espi_dev = device_get_binding(ESPI_DEV);
-	if (!espi_dev) {
-		LOG_DBG("Fail to find %s", ESPI_DEV);
+	espi_dev = DEVICE_DT_GET(ESPI_DEV);
+	if (!device_is_ready(espi_dev)) {
+		LOG_ERR("ESPI Device not ready");
 		return;
 	}
 
@@ -744,34 +772,16 @@ void espi_validation_init(void)
 	_s_pcBmCtrl[1].isRead = 1;
 	app_espi_p_bmInit();
 
-#if 1  /* two kind of memory interface supported by EC */
-	uint32_t nvOption;
-	GET_NV_OPTIONS(espi_mmio_test_bar, nvOption);
-	md_sram_init(MD_SRAM_INS0, MD_SRAM_ACC_RW, 256, 0, nvOption, (void *)&_s_eSpiSramBuf[0]);
-#else
-	 MD_T_EMI_CONFIG emi0Cfg = {
-		 0x610, 	 			/* eSpiIoBase */
-		 0xFEEC1000, 			/* eSpiMemBaseLow */
-		 0x00000000, 			/* eSpiMemBaseHigh */
-		 0, 		 			/* irqEn */
-		 0, 		 			/* HostEventIrq */
-		 0, 		 			/* Host2EcIrq */
-		 &_s_eSpiSramBuf[0],	/* pBase0 */
-		 0xFF,		 			/* readLimit0 */
-		 0x80,		 			/* writeLimit0 */
-		 NULL,		 			/* pBase1 */
-		 100,		 			/* readLimit1 */
-		 100,			 		/* writeLimit1 */
-		 NULL		 			/* pIntHandler */
-	 };
-	 md_emi_init(0, &emi0Cfg);
-#endif
 #endif /* CONFIG_ECDBGI_ESPI_PC_BUS_MASTER_TEST */
 
-#ifdef CONFIG_ESPI_OOB_CHANNEL
+#if CONFIG_ESPI_OOB_CHANNEL
 	/* register OOB package handler */
 	app_espi_oob_registerPkgHandler(app_oob_pkgHandler);
+#if CONFIG_OOB_MSG_MNGR
 	register_oob_hndlr(OOB_MASTER_ADDR_FCH, espi_fch_oob_rx_handler);
+#else
+	register_oob_hndlr(OOB_MASTER_ADDR_FCH, espi_fch_oob_rx_legacy_handler);
+#endif
 #endif
 
 	/* Flash access channel quick test */
@@ -782,16 +792,7 @@ void espi_validation_init(void)
 #endif
 
 	/* create eSPI test trigger event */
-	k_poll_signal_init(&espiTest_work_signal);
-	k_poll_event_init(&espiTest_work_event,
-					  K_POLL_TYPE_SIGNAL,
-					  K_POLL_MODE_NOTIFY_ONLY,
-					  &espiTest_work_signal);
-	k_work_poll_init(&espiTest_work, _eSpiTestEvent);
-	k_work_poll_submit(
-		&espiTest_work,
-		&espiTest_work_event, 1,
-		K_FOREVER);
+	k_work_init(&espiTest_work, _eSpiTestEvent);
 }
 
 /********************************************************
@@ -807,6 +808,7 @@ void espi_validation_init(void)
  * @param     pui8Data:   Read and write data buffer
  * @return    true if successfully
  */
+
 uint8_t app_espi_cfg_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
 {
 	if (ui8Idx >= MD_ACPI_HYPERPLANE_SELECTOR_OFFSET)
@@ -895,7 +897,7 @@ uint8_t app_espi_cfg_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8
 				testRamBar |= ((uint32_t)(*pui8Data)) << (8 * (ui8Idx - 12));
 				if (15 == ui8Idx) {
 					SET_NV_OPTIONS(espi_mmio_test_bar, testRamBar);
-					md_sram_init(MD_SRAM_INS0, MD_SRAM_ACC_RW, 256, 0, testRamBar, (void *)&_s_eSpiSramBuf[0]);
+					npcx_host_init_shaw4_test_ram_base(testRamBar);
 				}
 				break;
 
@@ -964,7 +966,8 @@ uint8_t app_espi_pc_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8D
 				if (_s_pcBmCtrl[s].triggerChTest && !wasEn) {
 					_s_pcBmCtrl[s].testStatus = 0;
 					/* trigger BM test start */
-					k_poll_signal_raise(&espiTest_work_signal, s);
+					espiTest_event = s;
+					k_work_submit(&espiTest_work);
 				}
 			}
 		}
@@ -999,11 +1002,13 @@ uint8_t app_espi_vw_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8D
 	} else {
 
 		addr = pgSel * 0x30 + ui8Idx;
-		if (addr < 0x84 || (addr >= 0x200 && addr < 0x258)) {  // S2M or M2S
+		if ((addr >= 0x100 && addr < 0x127) || (addr >= 0x140 && addr < 0x16C)) {  // S2M or M2S
 			if (isRead) {
-				*pui8Data = *((volatile uint8_t *)(VW_BANK_BASE + addr));
+				*pui8Data = GET_FIELD(*(volatile uint32_t *)(espi_regsbase + addr - (addr % 4)),
+					  FIELD(8 * (addr % 4), 8));
 			} else {
-				*((volatile uint8_t *)(VW_BANK_BASE + addr)) = *pui8Data;
+				SET_FIELD(*(volatile uint32_t *)(espi_regsbase + addr - (addr % 4)),
+					  FIELD(8 * (addr % 4), 8), *pui8Data);
 			}
 		}
 		return 1;
@@ -1025,39 +1030,40 @@ uint8_t app_espi_vw_aggr_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * 
 		return 0;
 
 	uint8_t i = (ui8Idx >> 1);
+	struct espi_reg *regs = (struct espi_reg *)espi_regsbase;
 
-	if ( i >= 0 && i <= 10 ) {  // M2S
-		uint32_t regBase = VW_BANK_BASE + 12 * i;
-		struct espi_msvw_reg *regs = (struct espi_msvw_reg *)regBase;
-
+	if ( i >= 0 && i <= 11 ) {  // M2S
+	
 		if (!(ui8Idx & 0x01)) {   // INDEX
 			if (isRead) {
-				*pui8Data = regs->INDEX;
+				*pui8Data = GET_FIELD(regs->VWEVMS[i],
+							NPCX_VWEVMS_INDEX);
 			} else {
-				regs->INDEX = *pui8Data;
+				SET_FIELD(regs->VWEVMS[i], NPCX_VWEVMS_INDEX, *pui8Data);
 			}
 		} else {                  // VW_St
 			if (isRead) {
-				uint32_t temp = regs->SRC;
+				uint8_t temp = GET_FIELD(regs->VWEVMS[i],
+							NPCX_VWEVMS_WIRE);
 				uint8_t pinSt = 0;
 
-				if (temp & 0x00000001) pinSt |= 0x01;
-				if (temp & 0x00000100) pinSt |= 0x02;
-				if (temp & 0x00010000) pinSt |= 0x04;
-				if (temp & 0x01000000) pinSt |= 0x08;
+				if (temp & 0x1) pinSt |= 0x01;
+				if (temp & 0x2) pinSt |= 0x02;
+				if (temp & 0x4) pinSt |= 0x04;
+				if (temp & 0x8) pinSt |= 0x08;
 
 				*pui8Data = pinSt;
 			} else {
 				uint8_t pinSt = *pui8Data;
 				uint32_t temp = 0;
 
-				if (pinSt & 0x01)  temp |= 0x00000001;
-				if (pinSt & 0x02)  temp |= 0x00000100;
-				if (pinSt & 0x04)  temp |= 0x00010000;
-				if (pinSt & 0x08)  temp |= 0x01000000;
+				if (pinSt & 0x01)  temp |= 0x1;
+				if (pinSt & 0x02)  temp |= 0x2;
+				if (pinSt & 0x04)  temp |= 0x4;
+				if (pinSt & 0x08)  temp |= 0x8;
 
-				if (regs->SRC != temp) {
-					regs->SRC = temp;
+				if (GET_FIELD(regs->VWEVMS[i], NPCX_VWEVMS_WIRE) != temp) {
+					SET_FIELD(regs->VWEVMS[i], NPCX_VWEVMS_WIRE, *pui8Data);
 				}
 			}
 		}
@@ -1065,39 +1071,39 @@ uint8_t app_espi_vw_aggr_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * 
 		return 1;
 	}
 
-	if ( i >= 11 && i <= 21 ) {   /* S2M */
+	if ( i >= 12 && i <= 21 ) {   /* S2M */
 		i -= 11;                  /* to zero based */
-		uint32_t regBase = VW_BANK_BASE + 0x200 + 8 * i;
-		struct espi_smvw_reg *regs = (struct espi_smvw_reg *)regBase;
 
 		if (!(ui8Idx & 0x01)) {   /* INDEX */
 			if (isRead) {
-				*pui8Data = regs->INDEX;
+				*pui8Data = GET_FIELD(regs->VWEVSM[i],
+							NPCX_VWEVSM_INDEX);
 			} else {
-				regs->INDEX = *pui8Data;
+				SET_FIELD(regs->VWEVSM[i], NPCX_VWEVSM_INDEX, *pui8Data);
 			}
 		} else {                  /* VW_St */
 			if (isRead) {
-				uint32_t temp = regs->SRC;
+				uint32_t temp = GET_FIELD(regs->VWEVSM[i],
+							NPCX_VWEVSM_WIRE);
 				uint8_t pinSt = 0;
 
-				if (temp & 0x00000001) pinSt |= 0x01;
-				if (temp & 0x00000100) pinSt |= 0x02;
-				if (temp & 0x00010000) pinSt |= 0x04;
-				if (temp & 0x01000000) pinSt |= 0x08;
+				if (temp & 0x1) pinSt |= 0x01;
+				if (temp & 0x2) pinSt |= 0x02;
+				if (temp & 0x4) pinSt |= 0x04;
+				if (temp & 0x8) pinSt |= 0x08;
 
 				*pui8Data = pinSt;
 			} else {
 				uint8_t pinSt = *pui8Data;
 				uint32_t temp = 0;
 
-				if (pinSt & 0x01)  temp |= 0x00000001;
-				if (pinSt & 0x02)  temp |= 0x00000100;
-				if (pinSt & 0x04)  temp |= 0x00010000;
-				if (pinSt & 0x08)  temp |= 0x01000000;
+				if (pinSt & 0x01)  temp |= 0x1;
+				if (pinSt & 0x02)  temp |= 0x2;
+				if (pinSt & 0x04)  temp |= 0x4;
+				if (pinSt & 0x08)  temp |= 0x8;
 
-				if (regs->SRC != temp) {
-					regs->SRC = temp;
+				if (GET_FIELD(regs->VWEVSM[i], NPCX_VWEVSM_WIRE) != temp) {
+					SET_FIELD(regs->VWEVSM[i], NPCX_VWEVSM_WIRE, *pui8Data);
 				}
 			}
 		}
@@ -1119,7 +1125,7 @@ uint8_t app_espi_vw_aggr_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * 
  */
 uint8_t app_espi_fa_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8Data)
 {
-	struct espi_iom_regs *regs = (struct espi_iom_regs *)espi_iom_regsbase;
+	struct espi_reg *regs = (struct espi_reg *)espi_regsbase;
 
 	if (ui8Idx >= MD_ACPI_HYPERPLANE_SELECTOR_OFFSET)
 		return 0;
@@ -1149,27 +1155,28 @@ uint8_t app_espi_fa_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8D
 				_s_faCtrl.arr[addr] = *pui8Data;
 
 				if (0 == addr && _s_faCtrl.f.triggerChTest) {
-					k_poll_signal_raise(&espiTest_work_signal, 0x10);
+					espiTest_event = 0x10;
+					k_work_submit(&espiTest_work);
 				}
 			}
 		} else {
 			if (isRead) {
 				switch (addr) {
 					case 16: case 17: case 18: case 19:
-						/* RO - ESPI_FLASH_CH_STATUS        ( ESPI_IO_BASE + 0x2A0 ) */
-						*pui8Data = (regs->FCSTS     >> ((addr - 17) * 8)) & 0xFF;
+						/* RO - ESPI_FLASH_CH_STATUS        ( ESPI_BASE + 0x2A0 ) */
+						// *pui8Data = (regs->FCSTS     >> ((addr - 17) * 8)) & 0xFF;
 						break;
 					case 21: case 22: case 23: case 24:
-						/* RO - ESPI_FLASH_CH_CONFIG        ( ESPI_IO_BASE + 0x29C ) */
-						*pui8Data = (regs->FCCFG     >> ((addr - 21) * 8)) & 0xFF;
+						/* RO - ESPI_FLASH_CH_CONFIG        ( ESPI_BASE + 0x34 ) */
+						*pui8Data = (regs->FLASHCFG     >> ((addr - 21) * 8)) & 0xFF;
 						break;
 					case 25: case 26: case 27: case 28:
-						/* RO - ESPI_FLASH_CH_CONTROL       ( ESPI_IO_BASE + 0x294 ) */
-						*pui8Data = (regs->FCCTL    >> ((addr - 25) * 8)) & 0xFF;
+						/* RO - ESPI_FLASH_CH_CONTROL       ( ESPI_BASE + 0x38 ) */
+						*pui8Data = (regs->FLASHCTL    >> ((addr - 25) * 8)) & 0xFF;
 						break;
 					case 29: case 30:	case 31: case 32:
-						/* RO - ESPI_FLASH_CH_INT_ENABLE    ( ESPI_IO_BASE + 0x298 ) */
-						*pui8Data = (regs->FCIEN    >> ((addr - 29) * 8)) & 0xFF;
+						/* RO - ESPI_FLASH_CH_INT_ENABLE    ( ESPI_BASE + 0x298 ) */
+						// *pui8Data = (regs->FCIEN    >> ((addr - 29) * 8)) & 0xFF;
 						break;
 					default:
 						break;
@@ -1239,7 +1246,8 @@ uint8_t app_espi_oob_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8
 			if (!isRead) {
 				if (_s_oobTestCtrl.f.triggerUpstream && !wasEn) {
 					_s_oobTestCtrl.f.TxStatus = 0;
-					k_poll_signal_raise(&espiTest_work_signal, 0x20);
+					espiTest_event = 0x20;
+					k_work_submit(&espiTest_work);
 				}
 			}
 		}
@@ -1248,4 +1256,3 @@ uint8_t app_espi_oob_acpiHandler (uint8_t isRead, uint8_t ui8Idx, uint8_t * pui8
 	return 1;
 }
 #endif /* CONFIG_ECDBGI_ESPI_OOB_TEST */
-

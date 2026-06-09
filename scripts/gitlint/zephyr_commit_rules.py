@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2023 Advanced Micro Devices, Inc. All rights reserved.
 
 """
 The classes below are examples of user-defined CommitRules. Commit rules are gitlint rules that

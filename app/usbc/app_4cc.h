@@ -128,8 +128,9 @@ typedef struct {
 			struct {
 				uint8_t switchBank;
 				uint8_t copyActiveToBackup;
+				uint8_t resetPdc;
 			} PACK_STRUCT f;
-			uint8_t buf[2];
+			uint8_t buf[3];
     };
 }tTFUcInput;
 
@@ -304,6 +305,18 @@ uint8_t app_4cc_getI2cAddr(uint8_t port);
 uint32_t app_4cc_usbcInterruptProc(uint8_t port, DRV_TPS_INT_EVENT event);
 /* force power on RT */
 void app_4cc_forceRtPower(uint8_t port, bool Enable);
+/* enable the sink port */
+uint8_t app_4cc_srdy(uint8_t port);
+/* disable the sink port */
+uint8_t app_4cc_sryr(uint8_t port);
+/* dynamic change the ppext VBUS SW config */
+bool app_4cc_ppextVbusSwConfig(void);
+/* enable or disable the EPR mode */
+uint8_t app_4cc_eprEnable(uint8_t port, bool en);
+/* set GPIO to high */
+uint8_t app_4cc_setGpioHigh(uint8_t port, uint8_t gpio_port, uint8_t gpio_index);
+/* set GPIO to low */
+uint8_t app_4cc_setGpioLow(uint8_t port, uint8_t gpio_port, uint8_t gpio_index);
 
 #endif // end of APP_4CC_H_
 

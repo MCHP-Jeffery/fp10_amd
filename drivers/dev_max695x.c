@@ -8,12 +8,13 @@
 #include <stdbool.h>
 #include <errno.h>
 #include <assert.h>
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include "board_config.h"
 #include <stdarg.h>
 #include <dev_utility.h>
 #include <i2c_hub.h>
-LOG_MODULE_REGISTER(max695, CONFIG_MAX695_LOG_LEVEL);
+#include "debug_info.h"
+LOG_MODULE_REGISTER(max695x, CONFIG_MAX695_LOG_LEVEL);
 
 uint8_t max695Dev = I2C_2;
 
@@ -67,6 +68,7 @@ static uint32_t _max695x_regAccess(bool isRead, uint8_t slvAddr, uint8_t reg, vo
 			return ret;
 	}
 	if (!retry) {
+		info_value_increase(INFO_I2C_MAX695x, 1);
 		LOG_ERR("[!!Fatal error!!] on %s MAX695x slv%02X [%02X], ret %d", isRead ? "R" : "W", slvAddr, reg, ret);
 		_s_forceWriteFlag = true;
 	}
@@ -289,36 +291,37 @@ static void _max695x_render (void)
 	memcpy(&_s_frameFlushed, &_s_frameWorkCopy, sizeof(FRAME_BUF_MAX695x_32BIT));
 }
 
-static struct k_work_poll max695_work;
-static struct k_poll_event max695_work_event;
-static struct k_poll_signal max695_work_signal;
+#define MAX695X_RENDER_PERIOD_MS 300
 
-static void _max695x_timerCallback (struct k_timer *timer)
-{
-	k_poll_signal_raise(&max695_work_signal, 1);
-}
-
-K_TIMER_DEFINE(max695_timer,_max695x_timerCallback,NULL);
+static struct k_work max695x_work;
 
 /**
- * _max695x_eventCallback
+ * _max695x_workHandler
+ *
+ * @param [in]   w;     work item pointer
  *
  * @note
- *  max695 event callback
+ *  Work handler for max695x rendering
  */
-static void _max695x_eventCallback (struct k_work *w)
+static void _max695x_workHandler(struct k_work *w)
 {
-	
-	if (max695_work_signal.result) {
-		_max695x_render();
-	}
-	max695_work_event.state = K_POLL_STATE_NOT_READY;
-	max695_work_signal.signaled = 0;
-	k_work_poll_submit(
-		&max695_work,
-		&max695_work_event, 1,
-		K_FOREVER);
+	_max695x_render();
 }
+
+/**
+ * _max695x_timerCallback
+ *
+ * @param [in]   timer;     timer pointer
+ *
+ * @note
+ *  Timer callback to submit render work
+ */
+static void _max695x_timerCallback(struct k_timer *timer)
+{
+	k_work_submit(&max695x_work);
+}
+
+K_TIMER_DEFINE(max695x_timer, _max695x_timerCallback, NULL);
 
 /***************************************
  *
@@ -342,21 +345,12 @@ void dev_max695x_Init(uint8_t i2cPort)
 	memset(&_s_frameFlushed, 0, sizeof(FRAME_BUF_MAX695x_32BIT));
 	_s_frameUser.brightnessAll = 16;
 	_s_frameUser.brightnessHalf = 8;
-	k_poll_signal_init(&max695_work_signal);
-	k_poll_event_init(&max695_work_event,
-					  K_POLL_TYPE_SIGNAL,
-					  K_POLL_MODE_NOTIFY_ONLY,
-					  &max695_work_signal);
-	k_work_poll_init(&max695_work, _max695x_eventCallback);
-	k_work_poll_submit(
-		&max695_work,
-		&max695_work_event, 1,
-		K_FOREVER);
-	k_timer_start(&max695_timer,K_MSEC(300),K_MSEC(300));
+	k_work_init(&max695x_work, _max695x_workHandler);
+	k_timer_start(&max695x_timer, K_MSEC(MAX695X_RENDER_PERIOD_MS), K_MSEC(MAX695X_RENDER_PERIOD_MS));
 }
 
 /**
- * dev_mpc_32bit_reset
+ * dev_max695x_32bit_reset
  *
  * @note
  *  reset the max695
@@ -374,12 +368,14 @@ void dev_max695x_32bit_reset(void)
 	_s_frameUser.rawHigh = 0x7E7E7E7E; // 00000000
 
 	irq_unlock(key);
-	k_poll_signal_raise(&max695_work_signal, 1);
+	k_work_submit(&max695x_work);
 }
 
 /**
- * @note 
- * Reset 7-Seg LED to "0.0.0.0.0.0.0.0."
+ * dev_max695x_32bit_DPonly
+ *
+ * @note
+ *  Reset 7-Seg LED to "0.0.0.0.0.0.0.0."
  */
 void dev_max695x_32bit_DPonly(void)
 {
@@ -394,11 +390,11 @@ void dev_max695x_32bit_DPonly(void)
 	_s_frameUser.rawHigh = 0x0u; // 00000000
 
 	irq_unlock(key);
-	k_poll_signal_raise(&max695_work_signal, 1);
+	k_work_submit(&max695x_work);
 }
 
 /**
- * dev_mpc_32bit_turnOn
+ * dev_max695x_32bit_turnOn
  *
  * @param [in]   	   brightness;  Postcode led brightness when turn on.
  *
@@ -418,16 +414,18 @@ void dev_max695x_32bit_turnOn(uint8_t brightness)
 }
 
 /**
- * @note 
- * turn off max695.
+ * dev_max695x_32bit_turnOff
+ *
+ * @note
+ *  turn off max695.
  */
-void dev_max695x_32bit_turnOff()
+void dev_max695x_32bit_turnOff(void)
 {
 	int key = irq_lock();
 	_s_frameUser.scanLimit = 0;
 	_s_forceWriteFlag = true;
 	irq_unlock(key);
-	k_poll_signal_raise(&max695_work_signal, 1);
+	k_work_submit(&max695x_work);
 }
 
 /*
@@ -487,7 +485,7 @@ void dev_max695x_32bit_postcode(uint32_t pc, uint8_t dp, uint8_t limit)
 	_s_frameUser.DPs = dp;
 
 	irq_unlock(key);
-	k_poll_signal_raise(&max695_work_signal, 1);
+	k_work_submit(&max695x_work);
 }
 
 /**
@@ -495,7 +493,7 @@ void dev_max695x_32bit_postcode(uint32_t pc, uint8_t dp, uint8_t limit)
  *
  * @param [in]      limit;     limit
  *
- * @note:
+ * @note
  * 32-bit scan limit
  * limit 0~8
  *       0 - turn off all LEDs
@@ -506,7 +504,7 @@ void dev_max695x_32bit_postcode(uint32_t pc, uint8_t dp, uint8_t limit)
 void dev_max695x_32bit_scanLimit(uint8_t limit)
 {
 	_s_frameUser.scanLimit = limit;
-	k_poll_signal_raise(&max695_work_signal, 1);
+	k_work_submit(&max695x_work);
 }
 
 /**
@@ -514,7 +512,7 @@ void dev_max695x_32bit_scanLimit(uint8_t limit)
  *
  * @param [in]      turnOnBits;     bits to turn on
  *
- * @note:
+ * @note
  * For example turnOnBits:
  *    c8bit(1100, 0101) -> [X.X.X X X X.X X.]
  *    c8bit(1111, 1111) -> all DPs on
@@ -524,7 +522,7 @@ void dev_max695x_32bit_DPs(uint8_t turnOnBits)
 {
 	_s_frameUser.DPs = turnOnBits;
 
-	k_poll_signal_raise(&max695_work_signal, 1);
+	k_work_submit(&max695x_work);
 }
 
 /**
@@ -534,8 +532,7 @@ void dev_max695x_32bit_DPs(uint8_t turnOnBits)
  * @param [in]        rawL;     raw data low
  * @param [in]          dp;     display
  * @param [in]       limit;     limit
- * @param [in]  forceWrite;     ture is force
- * @param [in]    isstring;     is string
+ * @param [in]  forceWrite;     true is force
  *
  * @note
  *  max695 to show the value
@@ -554,6 +551,11 @@ void dev_max695x_show(uint32_t rawH, uint32_t rawL, uint8_t dp, uint8_t limit, b
 
 /**
  * dev_max695x_print
+ *
+ * @param [in]   format;     format string
+ * @param [in]      ...;     variable arguments
+ *
+ * @return true if successful, false otherwise
  *
  * @note
  *  max695 to show the chart
@@ -723,10 +725,13 @@ bool dev_max695x_print(const char * format, ...)
 /**
  * dev_max695x_set_sts
  *
+ * @param [in]   status;     enable or disable status
+ *
  * @note
  *  set max695 global enable and disable status
  */
-void dev_max695x_set_sts(bool status){
+void dev_max695x_set_sts(bool status)
+{
 	/* this flag only inhibits rander */
 	_s_enable_max695x = status;
 }
@@ -734,11 +739,12 @@ void dev_max695x_set_sts(bool status){
 /**
  * dev_max695x_get_sts
  *
+ * @return true if enabled, false if disabled
+ *
  * @note
  *  get max695 global enable and disable status
  */
-bool dev_max695x_get_sts(void){
-
+bool dev_max695x_get_sts(void)
+{
 	return _s_enable_max695x;
 }
-

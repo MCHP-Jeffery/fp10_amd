@@ -6,8 +6,8 @@
 #ifndef __U_OPTIONS_H__
 #define __U_OPTIONS_H__
 
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <assert.h>
 #include "eeprom.h"
 #include "ec_version.h"

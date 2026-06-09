@@ -4,12 +4,21 @@
  */
 #include <stdint.h>
 #include <stdbool.h>
-#include <logging/log.h>
+#include <stdarg.h>
+#include <string.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/sys/printk.h>
 #include "dev_utility.h"
-#include <sys/printk.h>
 
 char g_logBuf[LOG_BUF_LENGTH];
 
+/**
+ * @brief Append formatted string to global log buffer
+ *
+ * @param format Printf-style format string
+ * @param ... Variable arguments for format string
+ * @return int Number of characters written, or 0 if buffer overflow
+ */
 int _append2buf(const char *format, ...)
 {
     va_list arg;

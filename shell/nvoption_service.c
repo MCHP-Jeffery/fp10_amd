@@ -3,11 +3,9 @@
  ******************************************************************************
  */
 
-#include <zephyr.h>
-#include <device.h>
-#include <sys/types.h>
-#include <sys/byteorder.h>
-#include <shell/shell.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/shell/shell.h>
 #include <stdlib.h>
 #include "f_nv_options.h"
 
@@ -21,17 +19,27 @@ static const struct args_index args_indx = {
 	.data = 2
 };
 
+/**
+ * @brief Initialize NV options by loading from storage
+ */
 static int cmd_init(const struct shell *shell, size_t argc, char **argv)
 {
 	f_nv_options_load();
 	return 0;
 }
 
+/**
+ * @brief Save NV options to storage
+ */
 static int cmd_save(const struct shell *shell, size_t argc, char **argv)
 {
 	f_nv_options_save();
 	return 0;
 }
+
+/**
+ * @brief Read and display all NV options
+ */
 static int cmd_read(const struct shell *shell, size_t argc, char **argv)
 {
 	uint32_t optionVal;
@@ -112,6 +120,9 @@ static int cmd_read(const struct shell *shell, size_t argc, char **argv)
 	return 0;
 }
 
+/**
+ * @brief Write NV option by index
+ */
 static int cmd_write(const struct shell *shell, size_t argc, char **argv)
 {
 	uint32_t optionVal = strtoul(argv[args_indx.data], NULL, 0);
@@ -139,12 +150,10 @@ static int cmd_write(const struct shell *shell, size_t argc, char **argv)
 }
 
 SHELL_STATIC_SUBCMD_SET_CREATE(nvoption_cmds,
-	SHELL_CMD(init, NULL, "<offset> <length>", cmd_init),
-	SHELL_CMD(save, NULL, "<offset> <length>", cmd_save),
-	SHELL_CMD_ARG(read, NULL, "<offset> <length>", cmd_read, 2, 0),
-	SHELL_CMD_ARG(write, NULL,
-		      "<offset> [byte0] <byte1> .. <byteN>", cmd_write,
-		      2, CONFIG_AMD_EEPROM_SHELL_BUFFER_SIZE - 1),
+	SHELL_CMD(init, NULL, "Load NV options from storage", cmd_init),
+	SHELL_CMD(save, NULL, "Save NV options to storage", cmd_save),
+	SHELL_CMD(read, NULL, "Read all NV options", cmd_read),
+	SHELL_CMD_ARG(write, NULL, "<select> <value>", cmd_write, 3, 0),
 	SHELL_SUBCMD_SET_END
 );
 

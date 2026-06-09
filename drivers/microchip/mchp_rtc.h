@@ -6,7 +6,7 @@
 #ifndef __MD_RTC_H__
 #define __MD_RTC_H__
 
-#include "zephyr.h"
+#include <zephyr/kernel.h>
 #include "u_time.h"
 
 typedef void (*pfn_rtc_isr_t)(void);

@@ -3,10 +3,10 @@
 * Modifications copyright (c) 2023 Advanced Micro Devices, Inc.
 */
 
-#include <zephyr.h>
+#include <zephyr/kernel.h>
 #include <soc.h>
-#include <logging/log.h>
-#include <drivers/adc.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/drivers/adc.h>
 #include "adc_sensors.h"
 #include "board_config.h"
 
@@ -21,7 +21,12 @@ int16_t adc_temp_val[ADC_CH_TOTAL];
 
 static uint8_t num_of_adc_ch;
 
-
+/**
+ * @brief Convert ADC raw value to temperature
+ *
+ * @param adc_raw_val Raw ADC value to convert
+ * @param temperature Pointer to store the converted temperature
+ */
 static void conv_adc_temp(uint16_t adc_raw_val, int16_t *temperature)
 {
 	/* Conversion lookup table index for 0 degree celsius temperature */
@@ -221,6 +226,12 @@ static void conv_adc_temp(uint16_t adc_raw_val, int16_t *temperature)
 	return;
 }
 
+/**
+ * @brief Initialize ADC sensors
+ *
+ * @param adc_channel_bits Bitmask of ADC channels to enable
+ * @return 0 on success, negative error code on failure
+ */
 int adc_sensors_init(uint8_t adc_channel_bits)
 {
 	int ret = 0;
@@ -234,10 +245,9 @@ int adc_sensors_init(uint8_t adc_channel_bits)
 		return -ENOTSUP;
 	}
 
-	adc_dev = device_get_binding(ADC_CH_BASE);
-
-	if (!adc_dev) {
-		LOG_ERR("%s Sensor device Invalid", ADC_CH_BASE);
+	adc_dev =  DEVICE_DT_GET(ADC_CH_BASE);
+	if (!device_is_ready(adc_dev)) {
+		LOG_ERR("ADC not ready");
 		return -ENOTSUP;
 	}
 
@@ -267,7 +277,9 @@ int adc_sensors_init(uint8_t adc_channel_bits)
 	return ret;
 }
 
-
+/**
+ * @brief Read all configured ADC sensors and convert to temperature
+ */
 void adc_sensors_read_all(void)
 {
 	if (!adc_dev) {
@@ -300,4 +312,3 @@ void adc_sensors_read_all(void)
 		LOG_DBG("ADC Ch %d : %d", ch, adc_temp_val[ch]);
 	}
 }
-

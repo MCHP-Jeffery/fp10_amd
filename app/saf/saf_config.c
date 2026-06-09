@@ -3,328 +3,455 @@
 * Modifications copyright (c) 2023 Advanced Micro Devices, Inc.
 */
 
-#include <zephyr.h>
-#include <device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <soc.h>
-#include <drivers/spi.h>
-#include <drivers/espi.h>
-#include <drivers/espi_saf.h>
-#include <logging/log.h>
+#include <zephyr/drivers/spi.h>
+#include <zephyr/drivers/espi.h>
+#include <zephyr/drivers/espi_saf.h>
+#include <zephyr/logging/log.h>
 #include "board_config.h"
 #include "saf_spi_transaction.h"
 #include "saf_config.h"
 #include "amd_crb_drivers_spiFlash.h"
-#ifdef CONFIG_PINCTRL
+#include "app_acpi.h"
+#if CONFIG_PINCTRL
 #include "gpio_ec.h"
-#include <drivers/pinctrl.h>
+#include <zephyr/drivers/pinctrl.h>
 #endif
-
-
-#ifdef CONFIG_PINCTRL
-/* Device constant configuration parameters */
-struct spi_qmspi_config {
-	struct qmspi_regs *regs;
-	uint32_t cs1_freq;
-	uint32_t cs_timing;
-	uint16_t taps_adj;
-	uint8_t girq;
-	uint8_t girq_pos;
-	uint8_t girq_nvic_aggr;
-	uint8_t girq_nvic_direct;
-	uint8_t irq_pri;
-	uint8_t pcr_idx;
-	uint8_t pcr_pos;
-	uint8_t port_sel;
-	uint8_t chip_sel;
-	uint8_t width;	/* 0(half) 1(single), 2(dual), 4(quad) */
-	uint8_t unused[2];
-	const struct pinctrl_dev_config *pcfg;
-	void (*irq_config_func)(void);
-};
-#endif
-
 
 LOG_MODULE_REGISTER(saf_config, CONFIG_ESPIHUB_LOG_LEVEL);
 
-#define SPI_RESET_DELAY_US             40U
-#define MHZ_TO_HZ(x)                   ((x) * 1000000U)
-#define MAX_SPI_RESPONSE               10U
-#define SAF_BASE_ADDR        ((struct mchp_espi_saf      *) MCHP_ESPI_SAF_BASE_ADDR)
-/* SPI opcodes are vendor-specific.
- * These are either used directly as commands sent via SPI driver
- * or used to initialize SAF HW registers.
- * SAF bridge then will translate the eSPI FLASH requests from host into
- * SPI transactions.
- */
-#ifdef CONFIG_SAF_SPI_WINBOND
-#include "saf_spi_winbond.h"
-#elif CONFIG_SAF_SPI_GIGADEVICE
-#include "saf_spi_gigadevice.h"
-#else
-#pragma error "Unsupported SAF SPI flash device"
-#endif
-
-#if DT_NODE_HAS_STATUS(DT_NODELABEL(spi0), disabled)
-#pragma error "spi hw block not enabled"
-#else
-#define DT_SPI_INST	DT_NODELABEL(spi0)
-#endif
-
-#if DT_PROP(DT_SPI_INST, lines) == 4
-#define SPI_IO_LINES	SPI_LINES_QUAD
-#else
-#define SPI_IO_LINES	SPI_LINES_DUAL
-#endif
-
-
-static const struct espi_saf_cfg *get_saf_cfg(void)
-{
-#ifdef CONFIG_SAF_SPI_WINBOND
-	return windbond_saf_cfg();
-#elif CONFIG_SAF_SPI_GIGADEVICE
-	return gigadevice_saf_cfg();
-#else	
-
-#pragma error "Unsupported SAF SPI flash device"
-	return NULL;
-#endif
-}
-
-static struct saf_spi_transaction *spi_cmd(enum saf_command_index command)
-{
-#ifdef CONFIG_SAF_SPI_WINBOND
-	return windbond_qspi_cmd(command);
-#elif CONFIG_SAF_SPI_GIGADEVICE
-	return gigadevice_qspi_cmd(command);
-#else
-#pragma error "Unsupported SAF SPI flash device"
-	return NULL;
-#endif
-}
-
 static const struct device *saf_dev;
-static const struct device *spi_dev;
-static struct spi_config spi_cfg;
+static const struct espi_saf_cfg saf_config = {
+	.nflash_devices = 1u,
+};
 
-static int spi_send_cmd(uint8_t slave_index, struct saf_spi_transaction *cmd,
-			int mode)
+/* Default SAF protection regions configuration */
+#ifdef CONFIG_SOC_FAMILY_MEC
+/*
+ * Microchip MEC172x struct espi_saf_pr uses {start, size} and an 8-bit
+ * bus-master read/write bitmap (master_bm_rd/master_bm_we). It has no 16-bit
+ * per-tag override_r/override_w fields (that is the Nuvoton model in the #else
+ * branch below). The AMD low/medium/high tag-security tiers therefore cannot
+ * be expressed directly here; with .flags = 0 the regions are not enforced
+ * (matching the Nuvoton dev configuration, which also ships flags = 0), so the
+ * functional behaviour is identical. When protection is later enabled
+ * (FLAG_PROTECT | FLAG_LOCK), the master-bitmap values must be set per the
+ * MEC172x SAF hardware master mapping.
+ */
+static struct espi_saf_pr amd_security_protect_regions[4] = {
+	{
+	    /* Low security region: [32MB, 33MB) */
+		.start = MEM_MB(32),
+		.size = MEM_MB(1),
+		.master_bm_we = AMD_BM_INIT,
+		.master_bm_rd = AMD_BM_INIT,
+		.pr_num = 1U,                          /* Protection region number */
+		// .flags = FLAG_PROTECT | FLAG_LOCK,  /* Commented out for development */
+		.flags = 0,
+	},
+	{
+	    /* Medium security region: [33MB, 34MB) */
+		.start = MEM_MB(33),
+		.size = MEM_MB(1),
+		.master_bm_we = AMD_BM_INIT,
+		.master_bm_rd = AMD_BM_INIT,
+		.pr_num = 2U,
+		// .flags = FLAG_PROTECT | FLAG_LOCK,
+		.flags = 0,
+	},
+	{
+	    /* High security region: [34MB, 35MB) */
+		.start = MEM_MB(34),
+		.size = MEM_MB(1),
+		.master_bm_we = AMD_BM_INIT,
+		.master_bm_rd = AMD_BM_INIT,
+		.pr_num = 3U,
+		// .flags = FLAG_PROTECT | FLAG_LOCK,
+		.flags = 0,
+	},
+	{
+	    /* Fully accessible region: [0MB, 32MB) */
+		.start = MEM_MB(0),
+		.size = MEM_MB(32),
+		.master_bm_we = AMD_BM_INIT,
+		.master_bm_rd = AMD_BM_INIT,
+		.pr_num = 4U,
+		// .flags = FLAG_PROTECT | FLAG_LOCK,
+		.flags = 0,
+	},
+};
+#else
+static struct espi_saf_pr amd_security_protect_regions[4] = {
+	{
+	    /* Low security region: [32MB, 33MB) */
+		.start = MEM_MB(32),
+		.end =  MEM_MB(32) + MEM_MB(1) - 1,
+		.master_bm_we = AMD_BM_INIT,
+		.master_bm_rd = AMD_BM_INIT,
+		.override_r = AMD_SAF_PR_LOW_OVERRIDE_R,
+		.override_w = AMD_SAF_PR_LOW_OVERRIDE_W,
+		.pr_num = 1U,                          /* Protection region number */
+		// .flags = FLAG_PROTECT | FLAG_LOCK,  /* Commented out for development */
+		.flags = 0,
+	},
+	{
+	    /* Medium security region: [33MB, 34MB) */
+		.start = MEM_MB(33),
+		.end =  MEM_MB(33) + MEM_MB(1) - 1,
+		.master_bm_we = AMD_BM_INIT,
+		.master_bm_rd = AMD_BM_INIT,
+		.override_r = AMD_SAF_PR_MEDIUM_OVERRIDE_R,
+		.override_w = AMD_SAF_PR_MEDIUM_OVERRIDE_W,
+		.pr_num = 2U,
+		// .flags = FLAG_PROTECT | FLAG_LOCK,
+		.flags = 0,
+	},
+	{
+	    /* High security region: [34MB, 35MB) */
+		.start = MEM_MB(34),
+		.end =  MEM_MB(34) + MEM_MB(1) - 1,
+		.master_bm_we = AMD_BM_INIT,
+		.master_bm_rd = AMD_BM_INIT,
+		.override_r = AMD_SAF_PR_HIGH_SECURITY_OVERRIDE_R,
+		.override_w = AMD_SAF_PR_HIGH_SECURITY_OVERRIDE_W,
+		.pr_num = 3U,
+		// .flags = FLAG_PROTECT | FLAG_LOCK,
+		.flags = 0,
+	},
+	{
+	    /* Fully accessible region: [0MB, 32MB) */
+		.start = MEM_MB(0),
+		.end =  MEM_MB(32) - 1,
+		.master_bm_we = AMD_BM_INIT,
+		.master_bm_rd = AMD_BM_INIT,
+		.override_r = SAF_PR_FULLY_ACCESS_R,
+		.override_w = SAF_PR_FULLY_ACCESS_W,
+		.pr_num = 4U,
+		// .flags = FLAG_PROTECT | FLAG_LOCK,
+		.flags = 0,
+	},
+};
+#endif
+
+/* Default protection regions wrapper */
+static struct espi_saf_protection saf_pr_regions = {
+	.nregions = 4U,                          /* Number of protection regions */
+	.pregions = amd_security_protect_regions,
+};
+
+/* Pointer to dynamically registered protection regions */
+static struct espi_saf_protection *saf_pr_regions_ptr = NULL;
+
+/* ACPI region storage arrays */
+static struct espi_saf_pr g_saf_acpi_protect_regions_a[SAF_REGION_NUM] = {0};
+static struct espi_saf_pr g_saf_acpi_protect_regions_b[SAF_REGION_NUM] = {0};
+
+/* ACPI protection structures */
+static struct espi_saf_protection_cu saf_pr_acpi_a = {
+	.nregions = SAF_REGION_NUM,
+	.pregions = g_saf_acpi_protect_regions_a
+};
+
+static struct espi_saf_protection_cu saf_pr_acpi_b = {
+	.nregions = CONFIG_ESPI_TAF_PR_NUM - SAF_REGION_NUM,    /* Remaining regions */
+	.pregions = g_saf_acpi_protect_regions_b
+};
+
+/* ACPI region buffers */
+static struct saf_region g_saf_acpi_region_a = {0};
+static struct saf_region g_saf_acpi_region_b = {0};
+
+/**
+ * @brief Configure SAF protection region based on access level
+ * 
+ * @param pregions Pointer to protection region structure
+ * @param access Access level (SAF_AMD_ACCESS_*)
+ */
+static inline void configure_region_access(struct espi_saf_pr *pregions, uint8_t access)
 {
-	int ret;
-	uint8_t data[MAX_SPI_RESPONSE];
-	struct spi_buf rx;
-	struct spi_buf tx;
-	struct spi_buf_set rx_bufs = {
-		.buffers = NULL,
-		.count = 0,
-	};
+	/* Set bus master permissions */
+	pregions->master_bm_rd = AMD_BM_INIT;
+	pregions->master_bm_we = AMD_BM_INIT;
 
-	struct spi_buf_set tx_bufs = {
-		.buffers = &tx,
-		.count = 1,
-	};
-
-	tx.buf = cmd->buf;
-	tx.len = cmd->tx_len;
-	rx.buf = data;
-	rx.len = cmd->rx_len;
-
-	/* Increase SPI driver compatibility, do not indicate RX buffer despite
-	 * of the buffers been empty
+#ifdef CONFIG_SOC_FAMILY_MEC
+	/*
+	 * MEC172x has no per-tag override_r/override_w fields; access tiers are
+	 * not expressible in the master-bitmap model. Bus-master permissions
+	 * are set above; nothing tier-specific to apply here (see the note on
+	 * amd_security_protect_regions[]).
 	 */
-	if (cmd->rx_len) {
-		rx_bufs.buffers = &rx;
-		rx_bufs.count = 1;
+	ARG_UNUSED(access);
+#else
+	/* Configure override permissions based on access level */
+	switch (access) {
+	case SAF_AMD_ACCESS_FULLY:
+		pregions->override_r = SAF_PR_FULLY_ACCESS_R;
+		pregions->override_w = SAF_PR_FULLY_ACCESS_W;
+		break;
+	case SAF_AMD_ACCESS_LOW_SECURITY:
+		pregions->override_r = AMD_SAF_PR_LOW_OVERRIDE_R;
+		pregions->override_w = AMD_SAF_PR_LOW_OVERRIDE_W;
+		break;
+	case SAF_AMD_ACCESS_MEDIUM_SECURITY:
+		pregions->override_r = AMD_SAF_PR_MEDIUM_OVERRIDE_R;
+		pregions->override_w = AMD_SAF_PR_MEDIUM_OVERRIDE_W;
+		break;
+	case SAF_AMD_ACCESS_HIGH_SECURITY:
+		pregions->override_r = AMD_SAF_PR_HIGH_SECURITY_OVERRIDE_R;
+		pregions->override_w = AMD_SAF_PR_HIGH_SECURITY_OVERRIDE_W;
+		break;
+	default:
+		/* Default to fully accessible if invalid access level */
+		pregions->override_r = SAF_PR_FULLY_ACCESS_R;
+		pregions->override_w = SAF_PR_FULLY_ACCESS_W;
+		break;
+	}
+#endif /* CONFIG_SOC_FAMILY_MEC */
+}
+
+/**
+ * @brief Process SAF region configuration from ACPI data
+ * 
+ * @param setting Pointer to region setting structure
+ * @param pregions Pointer to protection regions array
+ * @param region_offset Offset to add to region numbers
+ * @return 0 on success, negative error code on failure
+ */
+static int process_saf_regions(const struct region_setting *setting, 
+                               struct espi_saf_pr *pregions, 
+                               uint8_t region_offset)
+{
+	if (!setting || !pregions) {
+		return -EINVAL;
 	}
 
-	spi_cfg.operation = SPI_OP_MODE_MASTER | SPI_TRANSFER_MSB
-			    | SPI_WORD_SET(8) | mode;
-	spi_cfg.slave = slave_index;
+	for (uint8_t i = 0; i < SAF_REGION_NUM; i++) {
+		struct espi_saf_pr *pregion = &pregions[i];
+		
+		/* Extract start address and size from ACPI data */
+		uint32_t start = setting->item[i].start;
+		uint32_t size = setting->item[i].size;
 
-	ret = spi_transceive(spi_dev, &spi_cfg, &tx_bufs, &rx_bufs);
-	if (ret < 0) {
-		LOG_ERR("SPI transceive error: %d", ret);
-		return ret;
+		/* Validate region parameters */
+		if (size == 0) {
+			/* Skip empty regions */
+			continue;
+		}
+
+		/* Convert from 4KB units to byte addresses */
+		pregion->start = start << SAF_ADDR_SHIFT;
+#ifdef CONFIG_SOC_FAMILY_MEC
+		/* MEC172x region is {start, size} (size in bytes). */
+		pregion->size = size << SAF_ADDR_SHIFT;
+#else
+		pregion->end = pregion->start + (size << SAF_ADDR_SHIFT) - 1;
+#endif
+
+		/* Extract access control for this region (2 bits per region) */
+		uint8_t access = (setting->access >> (i * 2)) & SAF_AMD_ACCESS_MSK;
+		configure_region_access(pregion, access);
+		
+		/* Extract control flags for this region (2 bits per region) */
+		uint8_t control = (setting->control >> (i * 2)) & SAF_AMD_ACCESS_MSK;
+		
+		/* Configure protection flags */
+		pregion->flags = 0;
+		if (control & SAF_AMD_CTRL_SECURITY_ENABLE) {
+			pregion->flags |= FLAG_PROTECT;
+		}
+		if (control & SAF_AMD_CTRL_SECURITY_LOCK) {
+			pregion->flags |= FLAG_LOCK;
+		}
+		
+		/* Set protection region number */
+		pregion->pr_num = i + region_offset;
+	}
+	
+	return 0;
+}
+
+/**
+ * @brief ACPI handler for SAF configuration region A
+ * 
+ * This function handles read/write operations for the SAF ACPI region A.
+ * When a complete region is written (last byte), it configures the SAF
+ * protection regions based on the ACPI data.
+ * 
+ * @param isRead 1 for read operation, 0 for write operation
+ * @param ui8Idx Index of the byte to read/write in the ACPI region
+ * @param pui8Data Pointer to the data byte to read/write
+ * @return 0 on success
+ */
+uint8_t app_saf_cfg_a_acpiHandler(uint8_t isRead, uint8_t ui8Idx, uint8_t *pui8Data)
+{
+	/* Check if index is within valid range */
+	if (ui8Idx >= MD_ACPI_HYPERPLANE_SELECTOR_OFFSET || !pui8Data) {
+		return 0;
+	}
+
+	if (isRead) {
+		/* Read operation: return byte from buffer */
+		*pui8Data = g_saf_acpi_region_a.buffer[ui8Idx];
+	} else {
+		/* Write operation: store byte in buffer */
+		g_saf_acpi_region_a.buffer[ui8Idx] = *pui8Data;
+
+		/* Check if this is the last byte write - triggers region configuration */
+		if (ui8Idx == (sizeof(struct saf_region) - 1u)) {
+			/* Process all SAF regions using helper function */
+			int ret = process_saf_regions(&g_saf_acpi_region_a.setting, saf_pr_acpi_a.pregions, 1);
+			if (ret) {
+				LOG_ERR("Failed to process SAF regions A: %d", ret);
+				return 0;
+			}
+
+			/* Apply the configured protection regions to hardware */
+			ret = espi_saf_set_protection_regions(saf_dev, (const struct espi_saf_protection*)&saf_pr_acpi_a);
+			if (ret) {
+				LOG_ERR("Failed to set SAF protection region(s) A: %d", ret);
+			} else {
+				LOG_DBG("eSPI SAF protection regions A configured!");
+			}
+		}
 	}
 
 	return 0;
 }
 
-static int qspi_read_status(uint8_t slave_index)
+/**
+ * @brief ACPI handler for SAF configuration region B
+ * 
+ * This function handles read/write operations for the SAF ACPI region B.
+ * When a complete region is written (last byte), it configures the SAF
+ * protection regions based on the ACPI data.
+ * 
+ * @param isRead 1 for read operation, 0 for write operation
+ * @param ui8Idx Index of the byte to read/write in the ACPI region
+ * @param pui8Data Pointer to the data byte to read/write
+ * @return 0 on success
+ */
+uint8_t app_saf_cfg_b_acpiHandler(uint8_t isRead, uint8_t ui8Idx, uint8_t *pui8Data)
 {
-	int ret;
-	struct saf_spi_transaction *spi_command;
-
-	LOG_DBG("%s ", __func__);
-
-	enum saf_command_index cmds[] = {
-		RD_STS1_CMD_INDEX, RD_STS2_CMD_INDEX, EN_RST_CMD_INDEX,
-		RD_STS1_CMD_INDEX, RD_STS1_CMD_INDEX
-	};
-
-
-	for (int i = 0; i < ARRAY_SIZE(cmds); i++) {
-		spi_command = spi_cmd(cmds[i]);
-		if (spi_command != NULL) {
-			ret = spi_send_cmd(slave_index, spi_command,
-					 SPI_LINES_SINGLE);
-			if (ret) {
-				return ret;
-			}
-		} else {
-			return -EINVAL;
-		}
-
+	/* Check if index is within valid range */
+	if (ui8Idx >= MD_ACPI_HYPERPLANE_SELECTOR_OFFSET || !pui8Data) {
+		return 0;
 	}
 
-	return 0;
-}
+	if (isRead) {
+		/* Read operation: return byte from buffer */
+		*pui8Data = g_saf_acpi_region_b.buffer[ui8Idx];
+	} else {
+		/* Write operation: store byte in buffer */
+		g_saf_acpi_region_b.buffer[ui8Idx] = *pui8Data;
 
-#ifdef CONFIG_SAF_ENABLE_XIP
-int qspi_enable_xip(uint8_t slave_index)
-{
-	int ret = 0;
-	struct saf_spi_transaction *spi_command;
-
-	LOG_INF("%s", __func__);
-	enum saf_command_index cmds[] = { WRITE_ENABLE_INDEX,
-		WRITE_NV_REGISTER_INDEX,
-		READ_NV_REGISTER_INDEX };
-
-	for (int i = 0; i < ARRAY_SIZE(cmds); i++) {
-		spi_command = spi_cmd(cmds[i]);
-		if (spi_command != NULL) {
-			ret = spi_send_cmd(slave_index, spi_command,
-				 SPI_LINES_SINGLE);
+		/* Check if this is the last byte write - triggers region configuration */
+		if (ui8Idx == (sizeof(struct saf_region) - 1u)) {
+			/* Process all SAF regions using helper function */
+			int ret = process_saf_regions(&g_saf_acpi_region_b.setting, saf_pr_acpi_b.pregions, SAF_REGION_NUM + 1);
 			if (ret) {
-				LOG_ERR("SPI command failed %d", ret);
-				return ret;
+				LOG_ERR("Failed to process SAF regions B: %d", ret);
+				return 0;
 			}
-		} else {
-			LOG_ERR("Invalid command");
-			return -EINVAL;
+
+			/* Apply the configured protection regions to hardware */
+			ret = espi_saf_set_protection_regions(saf_dev, (const struct espi_saf_protection*)&saf_pr_acpi_b);
+			if (ret) {
+				LOG_ERR("Failed to set SAF protection region(s) B: %d", ret);
+			} else {
+				LOG_DBG("eSPI SAF protection regions B configured!");
+			}
 		}
 	}
 
 	return 0;
 }
-#endif
 
-static int qspi_reset_spi_flash_device(uint8_t slave_index)
+/**
+ * @brief Register custom SAF protection regions
+ * 
+ * This function allows external modules to register custom SAF protection
+ * regions that will be used instead of the default regions.
+ * 
+ * @param pregions Pointer to the protection regions structure
+ */
+void espi_saf_pr_regions_register(struct espi_saf_protection *pregions)
 {
-	int ret;
-	struct saf_spi_transaction *spi_command;
-
-	LOG_DBG("%s", __func__);
-
-	enum saf_command_index cmds[] = { EN_RST_CMD_INDEX, RST_CMD_INDEX };
-
-	for (int i = 0; i < ARRAY_SIZE(cmds); i++) {
-		spi_command = spi_cmd(cmds[i]);
-		if (spi_command != NULL) {
-			ret = spi_send_cmd(slave_index, spi_command,
-					SPI_IO_LINES);
-			if (ret) {
-				return ret;
-			}
-		} else {
-			return -EINVAL;
-		}
-	}
-
-	k_busy_wait(SPI_RESET_DELAY_US);
-
-#ifdef CONFIG_SAF_ENABLE_XIP
-	qspi_enable_xip(slave_index);
-#endif
-
-	/* For SPI flash devices with capacity over 16MB, need to enable
-	 * 4-byte address mode
-	 */
-#if (CONFIG_SAF_SPI_CAPACITY == 32)
-	ret = spi_send_cmd(slave_index, spi_cmd(FOUR_BYTE_CMD_INDEX),
-	     SPI_LINES_SINGLE);
-#endif
-
-	return ret;
+	saf_pr_regions_ptr = pregions;
 }
 
-int spi_flash_init(uint8_t slave_index)
+/**
+ * @brief Get the registered SAF protection regions pointer
+ * 
+ * This function returns the pointer to the currently registered SAF
+ * protection regions.
+ * 
+ * @return Pointer to the registered protection regions, or NULL if none
+ */
+static struct espi_saf_protection* espi_saf_pr_regions_ptr_get(void)
 {
-	int ret;
+	return saf_pr_regions_ptr;
+}
 
-	LOG_DBG("%s", __func__);
+/**
+ * @brief Initialize SAF protection regions
+ * 
+ * This function registers the ACPI handlers for SAF configuration and
+ * sets up the initial protection regions. It uses either custom registered
+ * regions or the default regions.
+ * 
+ * @return 0 on success, negative error code on failure
+ */
+static int espi_saf_pr_init(void)
+{
+	md_acpiplanes_register_fun(app_saf_cfg_a_acpiHandler, 0xD8);
+	md_acpiplanes_register_fun(app_saf_cfg_b_acpiHandler, 0xD9);
 
-	spi_dev = device_get_binding(SPI_0);
-	if (!spi_dev) {
-		LOG_ERR("Failed to bind %s", SPI_0);
-		return -ENODEV;
-	};
+	struct espi_saf_protection* pregions = espi_saf_pr_regions_ptr_get();
+	if (!pregions) {
+		pregions = &saf_pr_regions;
+	}
 
-	spi_cfg.frequency = MHZ_TO_HZ(CONFIG_SAF_SPI_FREQ_MHZ);
-	spi_cfg.operation = SPI_OP_MODE_MASTER | SPI_TRANSFER_MSB
-			    | SPI_WORD_SET(8) | SPI_LINES_SINGLE;
-	spi_cfg.slave = 0;
-	spi_cfg.cs = NULL;
-
-	ret = qspi_read_status(slave_index);
+	int ret = espi_saf_set_protection_regions(saf_dev, pregions);
 	if (ret) {
-		LOG_ERR("Fail to read SPI flash device sts: %d", ret);
-		return ret;
-	}
-
-	ret = qspi_reset_spi_flash_device(slave_index);
-	if (ret) {
-		LOG_ERR("Fail to reset SPI flash device: %d", ret);
+		LOG_ERR("SAF set protection regions failed: %d", ret);
 		return ret;
 	}
 
 	return 0;
 }
 
+/**
+ * @brief Initialize the SAF bridge
+ * 
+ * This function initializes the eSPI SAF device, configures it,
+ * sets up protection regions, and activates the SAF channel.
+ * 
+ * @return 0 on success, negative error code on failure
+ */
 int initialize_saf_bridge(void)
 {
 	int ret;
 	bool saf_ready;
-	uint8_t rx[32];
-	saf_dev = device_get_binding(ESPI_SAF_0);
-	if (!saf_dev) {
-		LOG_ERR("%s not found", ESPI_SAF_0);
+
+	saf_dev = DEVICE_DT_GET(ESPI_SAF_0);
+	if (!device_is_ready(saf_dev)) {
+		LOG_ERR("eSPI SAF not ready");
 		return -ENODEV;
 	}
 
-	LOG_DBG("%d SPI flash devices", CONFIG_SAF_SPI_DEVICES_COUNT);
-	LOG_DBG("Capacity %d  MB", CONFIG_SAF_SPI_CAPACITY);
-	LOG_DBG("Frequency %d", CONFIG_SAF_SPI_FREQ_MHZ);
-
-	/* SAF requires that SPI flash device is reset and in Quad mode */
-	for (int i = 0; i < CONFIG_SAF_SPI_DEVICES_COUNT; i++) {
-		ret = spi_flash_init(i);
-		if (ret) {
-			LOG_ERR("Fail to init SPI device %d: %d", i, ret);
-			return ret;
-		}
-	}
-	/* set Flash to 4 address mode */
-	amd_crb_drivers_SetQuaMode(0,0,1,rx);
-
-	ret = espi_saf_config(saf_dev, get_saf_cfg());
+	ret = espi_saf_config(saf_dev, &saf_config);
 	if (ret) {
 		LOG_ERR("SAF configuration failed: %d", ret);
 		return ret;
 	}
-	static const struct device *spi_dev;
-		spi_dev =  device_get_binding(SPI_0);
-	#ifdef CONFIG_PINCTRL
-			const struct spi_qmspi_config *cfg = spi_dev->config;
-	#endif
-		
-	#ifdef CONFIG_PINCTRL
-			/**
-			 * Workaround the SPI CLK would cause system cannot bootup
-			 * Set SPI bus to native function before spi_transceive
-			 */
-			pinctrl_apply_state(cfg->pcfg, PINCTRL_STATE_DEFAULT);
-	#endif
+
+	ret = espi_saf_pr_init();
+	if (ret) {
+		LOG_ERR("SAF protection failed: %d", ret);
+		return ret;
+	}
 
 	espi_saf_activate(saf_dev);
 
@@ -341,17 +468,34 @@ int initialize_saf_bridge(void)
 	return 0;
 }
 
+/**
+ * @brief Write data to SAF flash
+ * 
+ * @param pckt Pointer to the SAF packet containing write parameters
+ * @return 0 on success, negative error code on failure
+ */
 int saf_write_flash(struct espi_saf_packet *pckt)
 {
 	return espi_saf_flash_write(saf_dev, pckt);
 }
 
+/**
+ * @brief Read data from SAF flash
+ * 
+ * @param pckt Pointer to the SAF packet containing read parameters
+ * @return 0 on success, negative error code on failure
+ */
 int saf_read_flash(struct espi_saf_packet *pckt)
 {
 	return espi_saf_flash_read(saf_dev, pckt);
 }
 
-
+/**
+ * @brief Erase SAF flash sector
+ * 
+ * @param pckt Pointer to the SAF packet containing erase parameters
+ * @return 0 on success, negative error code on failure
+ */
 int saf_erase_flash(struct espi_saf_packet *pckt)
 {
 	return espi_saf_flash_erase(saf_dev, pckt);

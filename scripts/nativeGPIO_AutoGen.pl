@@ -651,7 +651,7 @@ sub genHeader
 	printf $handler "\n#ifndef __GPIOAUGOGEN_H__\n";
 	printf $handler "#define __GPIOAUGOGEN_H__\n\n";
 	
-	print $handler "#include <zephyr.h>\n";
+	print $handler "#include <zephyr/kernel.h>\n";
 	print $handler "#include <system.h>\n";
 }
 
@@ -883,17 +883,17 @@ sub autoGenSourceFile
 	# $ecNameBuf .= "#if (__EC_NAME_ASL__)\n";
 
 	$fileBuf .= "\n";
-	$fileBuf .= "#include <zephyr.h>
-#include <device.h>
+	$fileBuf .= "#include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <errno.h>
 #ifdef CONFIG_PINCTRL
-#include <drivers/pinctrl.h>
+#include <zephyr/drivers/pinctrl.h>
 #else
-#include <drivers/pinmux.h>
+#include <zephyr/drivers/pinmux.h>
 #endif
 #include \"system.h\"
 #include \"app_pseq.h\"
-#include <logging/log.h>
+#include <zephyr/logging/log.h>
 #include \"gpio_ec.h\"
 #include \"common_mec172x.h\"
 #include \"board_config.h\"

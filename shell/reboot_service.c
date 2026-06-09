@@ -5,13 +5,16 @@
 
 
 
-#include <stdlib.h>
-#include <shell/shell.h>
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/shell/shell.h>
 #include <init.h>
 #include <string.h>
 #include <power/reboot.h>
 
-
+/**
+ * @brief Shell command handler for cold reboot
+ */
 static int cmd_cold(const struct shell *shell, size_t argc, char **argv)
 {
 	ARG_UNUSED(argc);
@@ -20,6 +23,9 @@ static int cmd_cold(const struct shell *shell, size_t argc, char **argv)
 	return 0;
 }
 
+/**
+ * @brief Shell command handler for warm reboot
+ */
 static int cmd_warm(const struct shell *shell, size_t argc, char **argv)
 {
 	ARG_UNUSED(argc);
@@ -29,7 +35,7 @@ static int cmd_warm(const struct shell *shell, size_t argc, char **argv)
 }
 
 SHELL_STATIC_SUBCMD_SET_CREATE(sub_reboot,
-	SHELL_CMD(cold, NULL, NULL,cmd_cold),
+	SHELL_CMD(cold, NULL, NULL, cmd_cold),
 	SHELL_CMD(warm, NULL, NULL, cmd_warm),
 	SHELL_SUBCMD_SET_END /* Array terminated. */
 );

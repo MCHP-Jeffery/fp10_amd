@@ -31,6 +31,10 @@ cscope.*
 *.a
 *.la
 *.lo
+# AMD/MCHP prebuilt PD libraries — required to link, provided by vendor.
+# libamd.a = Nuvoton/NPCX4, libamd_mchp_v2.a = Microchip MEC17x.
+!libamd/lib/libamd.a
+!libamd/lib/libamd_mchp_v2.a
 
 # Shared objects (inc. Windows DLLs)
 *.dll
@@ -80,3 +84,7 @@ obj/*
 # Windows mark-of-the-web ADS artifacts (created when extracting files
 # downloaded from the internet on Windows). Never commit these.
 *:Zone.Identifier
+# Windows endpoint-DLP alternate data stream artifacts
+*:sec.endpointdlp
+# MS Office temporary lock files
+~$*

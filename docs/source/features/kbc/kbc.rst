@@ -19,7 +19,7 @@ Definitions
 
 Document Reference
 ================================
-- MEC170x datasheet
+- Datasheet
 - 8042 Keyboard Controller (From IBM Technical Reference Manual) http://64bitos.tistory.com/attachment/cfile29.uf@02784B4D50F966F12C3160.pdf
 
 Feature Description

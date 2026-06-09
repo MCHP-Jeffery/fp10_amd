@@ -6,7 +6,7 @@
 #include "mchp_rtc.h"
 #include "soc.h"
 #include "dev_utility.h"
-#include <drivers/interrupt_controller/intc_mchp_xec_ecia.h>
+#include <zephyr/drivers/interrupt_controller/intc_mchp_xec_ecia.h>
 #include "board_sleep.h"
 static pfn_rtc_isr_t pfn_rts_isr;
 static uintptr_t rtc_regbase = DT_REG_ADDR(DT_NODELABEL(rtc0));
