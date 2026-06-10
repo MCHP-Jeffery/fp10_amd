@@ -91,14 +91,14 @@ static int cmd_shell_help(const struct shell *sh, size_t argc, char **argv)
 void main(void)
 {
 	printk("*** Enter Zephyr Bootloader Version 0.1.0 ***\n");
-	// unsigned int address;
-	// unsigned int addr_p;
-	// void (*JMP_func_pointer)();
- 	// addr_p = 0x10070404;
-	// address = *(int*)addr_p;
-	// JMP_func_pointer=(void*)(address);
-	// irq_lock();
-	// JMP_func_pointer();
+	unsigned int address;
+	unsigned int addr_p;
+	void (*JMP_func_pointer)();
+ 	addr_p = 0xEFF00404;
+	address = *(int*)addr_p;
+	JMP_func_pointer=(void*)(address);
+	irq_lock();
+	JMP_func_pointer();
 	while(1)
 	{		
 		k_msleep(2100);

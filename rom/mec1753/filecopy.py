@@ -14,5 +14,5 @@ f = open("ec.bin","wb+")
 # EC region of the SPI image: from 0x81000 (FlashEC programs here) up past the
 # code/data end (~0xD8B20) and the relocated version stamp (0xF12C0..0xF1400).
 # End at 0xF2000 (4KB-aligned) so the whole EC image incl. version is captured.
-f.write(ecrawdata[0x81000:0xF2000])
+f.write(ecrawdata[0xB1000:0xF2000])
 f.close()

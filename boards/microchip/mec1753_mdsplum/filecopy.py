@@ -11,5 +11,5 @@ ecrawdata = bytearray(ecrawdata)
 f.close()
 
 f = open("ec.bin","wb+")
-f.write(ecrawdata[0x81000:0xF2000])
+f.write(ecrawdata[0xB1000:0xF2000])
 f.close()

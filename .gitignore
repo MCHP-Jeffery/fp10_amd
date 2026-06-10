@@ -88,3 +88,12 @@ obj/*
 *:sec.endpointdlp
 # MS Office temporary lock files
 ~$*
+
+# libamd ExternalProject build scratch (CMake-regenerated, contains abs paths)
+libamd/src/amdlib_project-stamp/
+libamd/tmp/
+libamd/build/
+libamd/Makefile
+libamd/CMakeCache.txt
+libamd/CMakeFiles/
+libamd/lib/*.backup

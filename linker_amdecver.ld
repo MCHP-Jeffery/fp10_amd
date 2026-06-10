@@ -19,7 +19,7 @@ MEMORY
         AMDECVER  (rx) : ORIGIN = 0xBFF40,    LENGTH = 256 #birmanplus
          AMDECVER  (rx) : ORIGIN = 0xEFF00,    LENGTH = 256 # fp10_ai
      */
-    AMDECVER  (rx) : ORIGIN = 0xBFF40,    LENGTH = 256
+    AMDECVER  (rx) : ORIGIN = 0xEFF00,    LENGTH = 256
     #else
     AMDECVER  (rx) : ORIGIN = 0x10070000,    LENGTH = 256
     #endif
